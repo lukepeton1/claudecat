@@ -41,17 +41,10 @@ jobs:
           hook '{"hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","session_id":"a","cwd":"/x/site","tool_input":{"questions":[{"question":"What background color do you want?","options":[{"label":"White"},{"label":"Dark","description":"Easy on the eyes"}]}]}}'
           hook '{"hook_event_name":"PermissionRequest","tool_name":"Bash","session_id":"b","cwd":"/x/api","tool_input":{"command":"npm test"}}'
           sleep 4; shot asking
-          # Does it keep following the computer once it is off screen? Counts its requests through a small relay.
-          node -e 'const h=require("http");let n=0;h.createServer((q,r)=>{if(q.url.startsWith("/wait"))n++;if(q.url==="/n"){return r.end(String(n))}const p=h.request({port:8737,path:q.url,method:q.method,headers:q.headers},s=>{r.writeHead(s.statusCode,s.headers);s.pipe(r)});p.on("error",()=>r.destroy());q.pipe(p)}).listen(8738)' &
-          for live in NO YES; do
-            xcrun simctl terminate $dev com.lukepeton.claudecat
-            xcrun simctl launch $dev com.lukepeton.claudecat -address 127.0.0.1:8738 -code test -live $live -quiet YES >/dev/null
-            sleep 6; xcrun simctl launch $dev com.apple.Preferences >/dev/null; sleep 60
-            a=$(curl -s 127.0.0.1:8738/n)
-            for i in 1 2 3; do hook "{\"hook_event_name\":\"PermissionRequest\",\"tool_name\":\"Bash\",\"session_id\":\"$live$i\",\"cwd\":\"/x/bg\",\"tool_input\":{\"command\":\"npm test\"}}"; sleep 3; done
-            echo "RESULT live=$live followed $(( $(curl -s 127.0.0.1:8738/n) - a )) of 3 changes in the background"
-            [ $live = YES ] && shot island || true
-          done
+          hook '{"hook_event_name":"UserPromptSubmit","session_id":"a","cwd":"/x/site"}'; hook '{"hook_event_name":"UserPromptSubmit","session_id":"b","cwd":"/x/api"}'; sleep 1
+          xcrun simctl terminate $dev com.lukepeton.claudecat
+          xcrun simctl launch $dev com.lukepeton.claudecat -address 127.0.0.1:8737 -code test -live NO -quiet YES -game YES >/dev/null
+          sleep 7; shot game1; sleep 1; shot game2; sleep 6; shot game3
           grep phone: pc/claudecat.log | tail -5 | sed 's/^/RESULT /' || true
           python3 -c "import json,glob; f=glob.glob('ios/sim/Build/Products/Debug-iphonesimulator/ClaudeCat.app/Metadata.appintents/extract.actionsdata')[0]; print('RESULT intents', {k: v.get('systemProtocols') for k, v in json.load(open(f))['actions'].items()})"
           xcrun simctl shutdown $dev

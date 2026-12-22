@@ -13,7 +13,7 @@ struct RootView: View {
     @ObservedObject private var model = Model.shared
     @Environment(\.scenePhase) private var phase
     @State private var settings = Store.address.isEmpty
-    @State private var playing = false
+    @State private var playing = UserDefaults.standard.bool(forKey: "game")
 
     var body: some View {
         NavigationStack {

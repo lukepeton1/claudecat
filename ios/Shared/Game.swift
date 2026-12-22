@@ -102,7 +102,7 @@ final class KnockEngine {
             buzz(near ? 1 : 0)
         }
     }
-    private func begin() {
+    func begin() {
         things = []; bits = []; rubble = []
         score = 0; lives = 3; next = 0.4; overFor = 0
         word = ""; wordFor = 0
@@ -187,7 +187,7 @@ struct KnockItOff: View {
             TimelineView(.animation) { t in
                 let _ = { engine.paused = waiting != nil; engine.advance(to: t.date, in: geo.size) }()
                 ZStack {
-                    room(t.date)
+                    room()
                     CatView(pose: engine.pose, frame: engine.pose == "swat" ? 1 : Int(engine.clock * 1.6)).frame(width: 130, height: 110)
                         .position(x: 79, y: engine.shelf - 45)
                     words
@@ -207,40 +207,44 @@ struct KnockItOff: View {
         }
         .foregroundStyle(Color.ink)
         .background(Color(hex: 0x23263A).ignoresSafeArea())
+        .onAppear { if UserDefaults.standard.bool(forKey: "game") { engine.begin() } } // for automated checks
     }
 
-    private func room(_ now: Date) -> some View {
-        Canvas { ctx, size in
-            let e = engine
+    private func room() -> some View {
+        // Hand the drawing its own copies. SwiftUI redraws a Canvas only when what it is given changes,
+        // and the engine is always the same object.
+        let clock = enginclock, shelf = enginshelf, floor = enginfloor
+        let things = engine.things, pieces = engine.rubble + engine.bits
+        return Canvas { ctx, size in
             func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ c: Color) {
                 ctx.fill(Path(CGRect(x: x.rounded(), y: y.rounded(), width: w.rounded(), height: h.rounded())), with: .color(c))
             }
             // Wallpaper stripes, then the window with a moon and slow clouds.
             for i in stride(from: CGFloat(0), to: size.width, by: 48) { box(i, 0, 24, size.height, Color(hex: 0x262A40)) }
-            let wx = size.width * 0.5 - 20, wy = e.shelf - 330, ww: CGFloat = 176, wh: CGFloat = 184
+            let wx = size.width * 0.5 - 20, wy = shelf - 330, ww: CGFloat = 176, wh: CGFloat = 184
             box(wx - 10, wy - 10, ww + 20, wh + 20, Color(hex: 0x6B4A3E))
             box(wx, wy, ww, wh, Color(hex: 0x141A33))
             for (i, s) in [(20, 30), (60, 110), (96, 24), (140, 130), (30, 150), (118, 90)].enumerated() {
-                if Int(e.clock * 1.5 + CGFloat(i)) % 5 != 0 { box(wx + CGFloat(s.0), wy + CGFloat(s.1), 4, 4, .white.opacity(0.8)) }
+                if Int(clock * 1.5 + CGFloat(i)) % 5 != 0 { box(wx + CGFloat(s.0), wy + CGFloat(s.1), 4, 4, .white.opacity(0.8)) }
             }
             for (j, half) in [2, 3, 4, 4, 3, 2].enumerated() { box(wx + 126 - CGFloat(half) * 6, wy + 34 + CGFloat(j) * 6, CGFloat(half) * 12, 6, Color(hex: 0xF7EBC8)) }
             var pane = ctx
             pane.clip(to: Path(CGRect(x: wx, y: wy, width: ww, height: wh)))
             for (k, y) in [CGFloat(64), 118].enumerated() {
-                let x = (e.clock * (k == 0 ? 9 : 6) + CGFloat(k) * 90).truncatingRemainder(dividingBy: ww + 90) - 80
+                let x = (clock * (k == 0 ? 9 : 6) + CGFloat(k) * 90).truncatingRemainder(dividingBy: ww + 90) - 80
                 pane.fill(Path(CGRect(x: (wx + x).rounded(), y: wy + y, width: 72, height: 12)), with: .color(Color(hex: 0x3A4468)))
                 pane.fill(Path(CGRect(x: (wx + x + 16).rounded(), y: wy + y - 8, width: 36, height: 8)), with: .color(Color(hex: 0x3A4468)))
             }
             box(wx + ww / 2 - 4, wy, 8, wh, Color(hex: 0x6B4A3E))
             box(wx, wy + wh / 2 - 4, ww, 8, Color(hex: 0x6B4A3E))
             // Shelf, floor and everything you have broken so far.
-            box(0, e.shelf, size.width, 14, Color(hex: 0xA86F4E))
-            box(0, e.shelf + 14, size.width, 5, Color(hex: 0x7A4E38))
-            for x in [size.width * 0.18, size.width * 0.8] { box(x, e.shelf + 19, 12, 30, Color(hex: 0x7A4E38)) }
-            box(0, e.floor - 6, size.width, size.height - e.floor + 60, Color(hex: 0x3B2D35))
-            box(0, e.floor - 6, size.width, 5, Color(hex: 0x4E3B43))
-            for b in e.rubble + e.bits { box(b.x, b.y - b.size, b.size, b.size, KnockArt.palette[b.color]!) }
-            for t in e.things { KnockArt.draw(ctx, t.kind, at: CGPoint(x: t.x, y: t.y), turn: t.turn) }
+            box(0, shelf, size.width, 14, Color(hex: 0xA86F4E))
+            box(0, shelf + 14, size.width, 5, Color(hex: 0x7A4E38))
+            for x in [size.width * 0.18, size.width * 0.8] { box(x, shelf + 19, 12, 30, Color(hex: 0x7A4E38)) }
+            box(0, floor - 6, size.width, size.height - floor + 60, Color(hex: 0x3B2D35))
+            box(0, floor - 6, size.width, 5, Color(hex: 0x4E3B43))
+            for b in pieces { box(b.x, b.y - b.size, b.size, b.size, KnockArt.palette[b.color]!) }
+            for t in things { KnockArt.draw(ctx, t.kind, at: CGPoint(x: t.x, y: t.y), turn: t.turn) }
         }
         .ignoresSafeArea()
     }
