@@ -213,7 +213,7 @@ struct KnockItOff: View {
     private func room() -> some View {
         // Hand the drawing its own copies. SwiftUI redraws a Canvas only when what it is given changes,
         // and the engine is always the same object.
-        let clock = enginclock, shelf = enginshelf, floor = enginfloor
+        let clock = engine.clock, shelf = engine.shelf, floor = engine.floor
         let things = engine.things, pieces = engine.rubble + engine.bits
         return Canvas { ctx, size in
             func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ c: Color) {
