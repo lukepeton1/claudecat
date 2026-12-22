@@ -226,12 +226,17 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
     return { wait: id };
   }
 
+  let refused = 0;
   const wantKey = Buffer.from(`Bearer ${config.cloud?.key ?? ''}`);
   handle.cloud = async (req, res) => {
     try {
       const got = Buffer.from(req.headers.authorization ?? '');
-      if (!config.cloud?.key || got.length !== wantKey.length || !crypto.timingSafeEqual(got, wantKey)) return json(res, 401, {});
+      if (!config.cloud?.key || got.length !== wantKey.length || !crypto.timingSafeEqual(got, wantKey)) {
+        if (Date.now() - refused > 60000) { refused = Date.now(); log(`cloud: refused a caller with ${got.length ? 'the wrong' : 'no'} secret`); }
+        return json(res, 401, {});
+      }
       const url = new URL(req.url, 'http://x');
+      if (req.method === 'GET' && url.pathname === '/check') { log('cloud: connection check passed'); return json(res, 200, { ok: true }); }
       if (req.method === 'POST' && url.pathname === '/event') return json(res, 200, cloudEvent(await body(req)));
       if (req.method === 'GET' && url.pathname === '/event/wait') {
         const id = url.searchParams.get('id');

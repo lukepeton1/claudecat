@@ -53,6 +53,7 @@ async function main() {
     await call('/event', body);
     return;
   }
+  try { fs.writeFileSync('/tmp/claudecat-ran', ''); } catch {} // read by check.sh
   const chunks = [];
   for await (const c of process.stdin) chunks.push(c);
   const ev = JSON.parse(Buffer.concat(chunks).toString('utf8'));
