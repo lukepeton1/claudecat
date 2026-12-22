@@ -11,7 +11,7 @@ Answer Claude Code from your iPhone's Home Screen, with a pixel cat.
 
 Questions come to the phone when **Away** is on, or when the PC has had no keyboard or mouse input for 60 seconds.
 Touching the PC hands them back, unless Away is on. In `%USERPROFILE%\.claudecat.json`: `"idleSeconds"` changes the
-wait and `"autoAway": false` turns this off. `%USERPROFILE%\.claudecat.log` records where each question went and why
+wait and `"autoAway": false` turns this off. `pc\claudecat.log` records where each question went and why
 (never its contents, though it does include chat names).
 
 ## Telegram alerts (optional)

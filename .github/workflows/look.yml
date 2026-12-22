@@ -52,7 +52,7 @@ jobs:
             echo "RESULT live=$live followed $(( $(curl -s 127.0.0.1:8738/n) - a )) of 3 changes in the background"
             [ $live = YES ] && shot island || true
           done
-          grep phone: ${CLAUDECAT_CONFIG%.json}.log | tail -5 | sed 's/^/RESULT /' || true
+          grep phone: pc/claudecat.log | tail -5 | sed 's/^/RESULT /' || true
           python3 -c "import json,glob; f=glob.glob('ios/sim/Build/Products/Debug-iphonesimulator/ClaudeCat.app/Metadata.appintents/extract.actionsdata')[0]; print('RESULT intents', {k: v.get('systemProtocols') for k, v in json.load(open(f))['actions'].items()})"
           xcrun simctl shutdown $dev
           pkill -f server.mjs || true

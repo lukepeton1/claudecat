@@ -4,3 +4,4 @@ Payload/
 *.ipa
 .claudecat.json
 preview.png
+claudecat.log*

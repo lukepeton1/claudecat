@@ -3,14 +3,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { toPrompt, toHookOutput, describeStep } from './lib.mjs';
 import { telegram } from './telegram.mjs';
 import { watchIdle } from './idle.mjs';
 import { chatName } from './titles.mjs';
 
 export const configPath = () => process.env.CLAUDECAT_CONFIG ?? path.join(os.homedir(), '.claudecat.json');
-export const logPath = () => configPath().replace(/\.json$/, '.log');
+// Next to this file, so it is easy to find and share. It never holds questions or commands.
+export const logPath = () => path.join(path.dirname(fileURLToPath(import.meta.url)), 'claudecat.log');
 
 // Things Claude Code only announces. They can be seen on the phone but not answered from it.
 const NOTICES = new Set(['permission_prompt', 'elicitation_dialog', 'elicitation_url_dialog', 'agent_needs_input']);
@@ -19,6 +20,7 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
   const pending = new Map(); // id -> { prompt, ev, res, timer }
   const notices = new Map(); // session -> notice
   const tasks = new Map(); // session -> what that chat is doing
+  const heard = new Set();
   const waiters = new Set();
   let version = Date.now(); // never repeats after a restart
   let away = !!config.away;
@@ -110,6 +112,7 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
     const name = ev.hook_event_name;
     const ranTool = name === 'PostToolUse' || name === 'PostToolUseFailure';
     const done = () => { res.writeHead(200); res.end(); };
+    if (ev.session_id && !heard.has(ev.session_id)) { heard.add(ev.session_id); log(`first word from "${project}" (${name}, ${ev.permission_mode ?? 'no mode'})`); }
 
     if (ranTool || name === 'UserPromptSubmit' || name === 'SessionEnd') {
       for (const [id, p] of [...pending]) {

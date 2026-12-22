@@ -31,7 +31,7 @@ func job(_ n: String, _ step: String, _ min: Double, done: Bool = false) -> Job 
 func working(_ j: [Job], _ p: [Prompt] = [], away: Bool = false) -> ServerState { var s = st(p, away: away); s.tasks = j; return s }
 let jobs = [job("Build a small website for me", "Edited index.html", 4.3), job("Fix the login bug", "Run the test suite", 12.1), job("Tidy my notes", "", 1), job("Rename the photos", "", 30, done: true)]
 let busy = [Entry(state: working([jobs[0]])), Entry(state: working(Array(jobs[0...1]), away: true)), Entry(state: working(jobs)), Entry(state: working([jobs[3]])), Entry(state: working([jobs[1]], [cmd]))]
-func frame(_ e: Entry, _ f: WidgetFamily, _ w: CGFloat, _ h: CGFloat, tinted: Bool = false) -> some View {
+func tile(_ e: Entry, _ f: WidgetFamily, _ w: CGFloat, _ h: CGFloat, tinted: Bool = false) -> some View {
     WidgetBody(e: e, family: f, tinted: tinted, picture: true).frame(width: w, height: h).background(tinted ? Color(hex: 0x3A4A5A) : Color.bg)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
 }
@@ -49,7 +49,7 @@ func s(_ e: Entry) -> Pic { (e, .systemSmall, 162, 162) }
 struct Row: View {
     var pics: [Pic]
     var body: some View {
-        HStack(spacing: 12) { ForEach(pics.indices, id: \.self) { i in frame(pics[i].0, pics[i].1, pics[i].2, pics[i].3) } }
+        HStack(spacing: 12) { ForEach(pics.indices, id: \.self) { i in tile(pics[i].0, pics[i].1, pics[i].2, pics[i].3) } }
     }
 }
 struct Sheet: View {
