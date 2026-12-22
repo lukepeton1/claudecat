@@ -42,8 +42,10 @@ if (was === 'old') {
   process.exit(1);
 }
 const config = existing ?? { port: 8737, token: crypto.randomBytes(24).toString('base64url'), away: false, telegram: { token: '', chatId: '' } };
-// Each run makes a new secret, so an old one that has been seen by anyone stops working.
-if (process.argv.includes('--cloud')) config.cloud = { port: 8738, key: crypto.randomBytes(32).toString('base64url') };
+// The secret stays the same between runs, so every environment keeps working. --new-secret replaces it.
+if (process.argv.includes('--cloud') && (config.cloud?.made !== 2 || process.argv.includes('--new-secret'))) {
+  config.cloud = { port: 8738, key: crypto.randomBytes(32).toString('base64url'), made: 2 };
+}
 if (process.argv.includes('--no-cloud')) {
   delete config.cloud;
   spawnSync('tailscale', ['funnel', '--https=443', 'off'], { stdio: 'inherit' });
@@ -77,12 +79,14 @@ Now edit your cloud environment at claude.ai/code:
 
 1. Network secrets: delete any old ClaudeCat one, then Add secret (type Bearer)
      Allowed websites:  ${host}
-     Value:             ${copied ? 'already copied, just paste it' : config.cloud.key}
+     Value:             ${config.cloud.key}${copied ? '\n     (also copied, ready to paste)' : ''}
 
 2. Setup script: this line, replacing any old ClaudeCat one
      curl -fsSL https://raw.githubusercontent.com/lukepeton1/claudecat/main/cloud/setup.sh | bash -s -- https://${host}
 
 3. Save, then start a NEW chat in that environment.
 
-Do step 1 before copying anything else. To undo all this: node install.mjs --no-cloud`);
+Keep the value private: anyone who has it can send questions to your phone.
+To replace it: node install.mjs --cloud --new-secret
+To undo all this: node install.mjs --no-cloud`);
 }
