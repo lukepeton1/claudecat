@@ -17,9 +17,10 @@ jobs:
       - name: Run the app against the real server
         if: always()
         run: |
+          set +e
           brew install xcodegen >/dev/null 2>&1
           (cd ios && xcodegen generate >/dev/null && xcodebuild -project ClaudeCat.xcodeproj -scheme ClaudeCat -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD" | sort -u | head -20)
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath sim ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD" | sort -u | head -20)
           export CLAUDECAT_CONFIG=$RUNNER_TEMP/cat.json
           echo '{"port":8737,"token":"test","away":true}' > $CLAUDECAT_CONFIG
           (cd pc && node server.mjs &) ; sleep 2
