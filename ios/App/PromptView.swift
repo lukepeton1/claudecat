@@ -123,7 +123,6 @@ struct PromptView: View {
     @ViewBuilder private var next: some View {
         box("Type the next task", $text)
         button("Send", main: true) { if !text.isEmpty { send(Answer(id: prompt.id, action: "reply", text: text), "Sent") } }
-        button("Continue") { send(Answer(id: prompt.id, action: "reply", text: "Continue."), "Continue") }
-        button("Nothing else") { send(Answer(id: prompt.id, action: "skip"), "Done") }
+        button("Dismiss") { send(Answer(id: prompt.id, action: "skip"), "Dismissed") }
     }
 }

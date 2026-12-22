@@ -56,7 +56,8 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
   const toPhone = () => away || idle;
   const state = () => ({
     version, away, idle, activity, tasks: shown(),
-    prompts: [...pending.values()].map((p) => p.prompt), notices: [...notices.values()],
+    // Questions first: a finished chat never hides one.
+    prompts: [...pending.values()].map((p) => p.prompt).sort((a, b) => (a.kind === 'done') - (b.kind === 'done')), notices: [...notices.values()],
   });
 
   const drop = (id) => {
@@ -144,7 +145,9 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
     prompt.project = project;
     prompt.id = crypto.randomUUID();
     prompt.created = Date.now();
-    const timer = setTimeout(() => finish(prompt.id, null, 'timed out'), (config.waitSeconds ?? 3500) * 1000);
+    // Finished cards clear themselves, so they never need tapping.
+    const seconds = prompt.kind === 'done' ? config.doneSeconds ?? 600 : config.waitSeconds ?? 3500;
+    const timer = setTimeout(() => finish(prompt.id, null, prompt.kind === 'done' ? 'cleared itself' : 'timed out'), seconds * 1000);
     pending.set(prompt.id, { prompt, ev, res, timer });
     res.on('close', () => { if (drop(prompt.id)) log(`${prompt.kind} ${project}: closed by Claude Code`); });
     log(`${prompt.kind} ${project}: sent to phone`);

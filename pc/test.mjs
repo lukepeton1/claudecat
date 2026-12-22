@@ -219,3 +219,16 @@ test('a PC that cannot be reached never holds a cloud chat up', async () => {
   assert.equal(await new Promise((r) => c.on('close', r)), 0);
   assert.ok(Date.now() - t < 9000);
 });
+
+test('dismissing a finished chat sends it nothing, and questions come first', async () => {
+  const fin = runHook({ hook_event_name: 'Stop', session_id: 'f1', last_assistant_message: 'All done' });
+  const f = await waiting();
+  const ask = runHook({ ...bash, session_id: 'f2' });
+  while ((await api('/state')).json.prompts.length < 2) await new Promise((r) => setTimeout(r, 30));
+  const { prompts } = (await api('/state')).json;
+  assert.equal(prompts[0].kind, 'permission');
+  assert.equal((await api('/answer', { id: f.id, action: 'skip' })).status, 200);
+  assert.equal(await fin, null);
+  await api('/answer', { id: prompts[0].id, action: 'deny' });
+  await ask;
+});

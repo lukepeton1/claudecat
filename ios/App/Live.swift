@@ -185,7 +185,7 @@ final class Model: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         c.body = p.kind == "done" ? "Finished. \(p.title.prefix(140))" : [p.title, p.kind == "permission" ? String((p.detail ?? "").prefix(140)) : ""].filter { !$0.isEmpty }.joined(separator: "\n")
         c.sound = .default
         c.categoryIdentifier = p.id
-        let category = UNNotificationCategory(identifier: p.id, actions: actions(for: p), intentIdentifiers: [], options: [])
+        let category = UNNotificationCategory(identifier: p.id, actions: actions(for: p), intentIdentifiers: [], options: p.kind == "done" ? .customDismissAction : [])
         let center = UNUserNotificationCenter.current()
         Task {
             // Each question has its own buttons, so keep the ones still waiting and drop the rest.
@@ -214,7 +214,7 @@ final class Model: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             guard !(p.long ?? false), (p.detail ?? "").count <= 140 else { return [button("deny", "Deny")] }
             return [button("allow", "Allow once")] + (p.canAlways ?? false ? [button("always", "Always allow")] : []) + [button("deny", "Deny")]
         case "plan": return [button("deny", "Deny")]
-        case "done": return [button("continue", "Continue"), typed("Type the next task")]
+        case "done": return [button("skip", "Dismiss", []), typed("Type the next task")]
         default: return []
         }
     }
@@ -228,8 +228,9 @@ final class Model: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         let typed = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         var a: Answer?
         switch action {
-        case "allow", "always", "deny": a = Answer(id: id, action: action)
-        case "continue": a = Answer(id: id, action: "reply", text: "Continue.")
+        case "allow", "always", "deny", "skip": a = Answer(id: id, action: action)
+        // Swiping away a finished alert dismisses its card too. A question stays until it is answered.
+        case UNNotificationDismissActionIdentifier: if p.kind == "done" { a = Answer(id: id, action: "skip") }
         case "text" where !typed.isEmpty:
             if p.kind == "done" { a = Answer(id: id, action: "reply", text: typed) }
             else if let q = p.questions?.first { a = Answer(id: id, action: "answer", answers: [q.question: typed]) }

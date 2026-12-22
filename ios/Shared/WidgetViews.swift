@@ -141,10 +141,9 @@ struct WidgetBody: View {
                 top("Finished", .good, p.project)
                 heading(p.title, lines: large ? 5 : 2, "happy").frame(maxHeight: .infinity)
                 if large {
-                    cell("Continue", .plain, ReplyIntent(p.id, "Continue.")).frame(height: row)
                     cell("Commit the changes", .plain, ReplyIntent(p.id, "Commit the changes.")).frame(height: row)
                 }
-                HStack(spacing: 8) { cell("Nothing else", .outline, DecideIntent(p.id, "skip")); open("Next task ↗", .main, p.id) }.frame(height: row)
+                HStack(spacing: 8) { cell("Dismiss", .outline, DecideIntent(p.id, "skip")); open("Next task ↗", .main, p.id) }.frame(height: row)
             }
         }
     }

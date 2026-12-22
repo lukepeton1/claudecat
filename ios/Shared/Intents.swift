@@ -16,7 +16,7 @@ struct DecideIntent: AppIntent {
     init() {}
     init(_ id: String, _ action: String) { self.id = id; self.action = action }
     func perform() async throws -> some IntentResult {
-        let words = ["allow": "Allowed once", "always": "Always allowed", "deny": "Denied", "skip": "Nothing else to do"]
+        let words = ["allow": "Allowed once", "always": "Always allowed", "deny": "Denied", "skip": "Dismissed"]
         await API.answer(Answer(id: id, action: action), summary: words[action] ?? "Sent")
         await AfterTap.run?()
         return .result()

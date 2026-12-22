@@ -98,7 +98,7 @@ struct CardBody: View {
             HStack(spacing: 6) { button("Decline", .outline, DecideIntent(p.id, "deny")); open("Fill it in ↗", .main) }
         default:
             line(p.title, lines: 2)
-            HStack(spacing: 6) { button("Continue", .plain, ReplyIntent(p.id, "Continue.")); open("Next task ↗", .main) }
+            HStack(spacing: 6) { button("Dismiss", .plain, DecideIntent(p.id, "skip")); open("Next task ↗", .main) }
         }
     }
 
