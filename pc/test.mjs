@@ -8,7 +8,7 @@ import path from 'node:path';
 import { createApp } from './server.mjs';
 import { watchIdle } from './idle.mjs';
 
-const config = { port: 0, token: 't'.repeat(32), away: true };
+const config = { port: 0, token: 't'.repeat(32), away: true, cloud: { port: 0, key: 'c'.repeat(43) } };
 const file = path.join(os.tmpdir(), `claudecat-test-${process.pid}.json`);
 const saved = {};
 const app = createApp(config, { makeAlerts: () => ({ notify() {}, resolved() {} }), save: (p) => Object.assign(saved, p) });
@@ -169,4 +169,53 @@ test('lists what every chat is doing', async () => {
   await runHook({ hook_event_name: 'SessionEnd', session_id: 'w2', cwd: '/x/two' });
   tasks = (await api('/state')).json.tasks;
   assert.ok(!tasks.some((t) => t.id === 'w2'));
+});
+
+const cloudSrv = http.createServer(app.cloud);
+await new Promise((r) => cloudSrv.listen(0, '127.0.0.1', r));
+test.after(() => cloudSrv.close());
+const cloudUrl = `http://127.0.0.1:${cloudSrv.address().port}`;
+const runCloud = (ev, key = config.cloud.key) => new Promise((resolve) => {
+  const c = spawn('node', ['../cloud/hook.mjs'], { env: { ...process.env, CLAUDECAT_URL: cloudUrl, CLAUDECAT_KEY: key } });
+  let out = '';
+  c.stdout.on('data', (d) => { out += d; });
+  c.on('close', () => resolve(out ? JSON.parse(out) : null));
+  c.stdin.end(JSON.stringify({ session_id: 's', cwd: '/home/user/axiom', ...ev }));
+});
+test('a cloud chat asks, and gets its answer', async () => {
+  const out = runCloud({ hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: 'Q?', options: [{ label: 'A' }] }] } });
+  const p = await waiting();
+  assert.equal(p.project, '☁ axiom');
+  await api('/answer', { id: p.id, action: 'answer', answers: { 'Q?': 'A' } });
+  assert.equal((await out).hookSpecificOutput.updatedInput.answers['Q?'], 'A');
+});
+test('a cloud chat shows up as working', async () => {
+  await runCloud({ hook_event_name: 'UserPromptSubmit', session_id: 'c9' });
+  for (let i = 0; i < 100; i++) {
+    if ((await api('/state')).json.tasks.some((t) => t.id === 'cloud:c9')) return;
+    await new Promise((r) => setTimeout(r, 30));
+  }
+  assert.fail('never appeared');
+});
+test('the public side cannot see, answer or clear anything', async () => {
+  const pub = (p, body, key = config.cloud.key) => fetch(cloudUrl + p, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${key}` }, body: body && JSON.stringify(body) });
+  for (const p of ['/state', '/wait?v=1']) assert.equal((await pub(p)).status, 404);
+  for (const p of ['/answer', '/away', '/hook', '/quit', '/note']) assert.equal((await pub(p, { id: 'x' })).status, 404);
+  assert.equal((await pub('/event', {}, 'wrong')).status, 401);
+  assert.equal((await pub('/event', {}, config.token)).status, 401);
+  const local = runHook(bash);
+  const p = await waiting();
+  await pub('/event', { session_id: 's', hook_event_name: 'UserPromptSubmit' });
+  await pub('/event', { session_id: 's', hook_event_name: 'SessionEnd' });
+  assert.equal((await api('/state')).json.prompts.length, 1);
+  await api('/answer', { id: p.id, action: 'deny' });
+  await local;
+  assert.equal((await fetch(`http://127.0.0.1:${config.port}/state`, { headers: { authorization: `Bearer ${config.cloud.key}` } })).status, 401);
+});
+test('a PC that cannot be reached never holds a cloud chat up', async () => {
+  const c = spawn('node', ['../cloud/hook.mjs'], { env: { ...process.env, CLAUDECAT_URL: 'http://127.0.0.1:9' } });
+  c.stdin.end(JSON.stringify({ ...bash, session_id: 'x' }));
+  const t = Date.now();
+  assert.equal(await new Promise((r) => c.on('close', r)), 0);
+  assert.ok(Date.now() - t < 9000);
 });

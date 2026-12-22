@@ -14,6 +14,13 @@ Touching the PC hands them back, unless Away is on. In `%USERPROFILE%\.claudecat
 wait and `"autoAway": false` turns this off. `pc\claudecat.log` records where each question went and why
 (never its contents, though it does include chat names).
 
+## Cloud chats (optional)
+Run `node install.mjs --cloud` in an administrator PowerShell and follow what it prints. It uses Tailscale Funnel to give
+your PC a public address that only accepts questions from your cloud chats, protected by its own secret. That address cannot
+list chats, read files or approve anything. The PC must be on.
+Cloud chats reliably run only hooks committed to the repository, so also merge `cloud/repo-settings.json` into the project's
+`.claude/settings.json`. It holds no secrets and does nothing where ClaudeCat is not set up. Turn it off with `node install.mjs --no-cloud`.
+
 ## Telegram alerts (optional)
 Create a bot with @BotFather, send it a message, and put its token and your chat id under `telegram`
 in `%USERPROFILE%\.claudecat.json`, then restart the server. Command text is sent through Telegram;
@@ -21,7 +28,6 @@ set `"includeDetails": false` to keep it off, which also removes the Allow butto
 
 ## Limits
 - **Live updates** keeps the app awake in the background using location (never read, saved or sent), or by playing silence if you decline. Without it, or after swiping the app away, iOS decides when the widget refreshes.
-- Cloud chats do not read hooks from your PC, so they never appear here.
 - A question already on the PC's screen cannot be moved to the phone.
 - Widgets cannot take typing; "Other" opens the app.
 - With a free Apple ID the app must be re-signed every 7 days (AltStore does this on the same Wi-Fi).

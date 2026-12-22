@@ -108,7 +108,7 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
     : JSON.stringify(a.tool_input) === JSON.stringify(b.tool_input));
 
   function hook(ev, res) {
-    const project = chatName(ev); // what the phone shows
+    const project = ev.cloud ? `☁ ${ev.title}` : chatName(ev); // what the phone shows
     const name = ev.hook_event_name;
     const ranTool = name === 'PostToolUse' || name === 'PostToolUseFailure';
     const done = () => { res.writeHead(200); res.end(); };
@@ -194,6 +194,62 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
       if (!res.headersSent) json(res, 400, { error: e.message });
     }
   }
+  // ---- Cloud chats. This is the only part the internet can reach. It takes questions and hands back their
+  // answers; it cannot list chats, read anything on this PC, or approve something itself.
+  const tickets = new Map(); // id -> { output, done, wake, seen, close }
+  const sweep = setInterval(() => {
+    for (const [id, t] of tickets) if (Date.now() - t.seen > 60000) { tickets.delete(id); t.close?.(); } // the chat stopped listening
+  }, 10000);
+  sweep.unref();
+  const text = (v, n) => (typeof v === 'string' ? v.slice(0, n) : undefined);
+
+  function cloudEvent(raw) {
+    const ev = {
+      // Never the PC's own chats: a cloud chat cannot answer or clear their questions.
+      cloud: true, session_id: `cloud:${text(raw.session_id, 80) ?? 'chat'}`,
+      title: (text(raw.title, 60) ?? 'Cloud chat').replace(/\s+/g, ' '),
+      hook_event_name: text(raw.hook_event_name, 40), tool_name: text(raw.tool_name, 120),
+      tool_input: raw.tool_input && typeof raw.tool_input === 'object' ? raw.tool_input : {},
+      permission_suggestions: Array.isArray(raw.permission_suggestions) ? raw.permission_suggestions : [],
+      permission_mode: text(raw.permission_mode, 30), last_assistant_message: text(raw.last_assistant_message, 5000),
+      message: text(raw.message, 300), notification_type: text(raw.notification_type, 60), mode: text(raw.mode, 10),
+      requested_schema: raw.requested_schema && typeof raw.requested_schema === 'object' ? raw.requested_schema : {},
+    };
+    if (!tasks.has(ev.session_id) && tasks.size >= 60) return {};
+    const t = { done: false, output: '', wake: null, seen: Date.now(), close: null };
+    const res = { headersSent: false, writeHead() {}, on: (n, f) => { if (n === 'close') t.close = f; }, end: (out) => { t.done = true; t.output = out ?? ''; t.wake?.(); } };
+    if (tickets.size >= 30) return {};
+    hook(ev, res);
+    if (t.done) return {};
+    const id = crypto.randomUUID();
+    tickets.set(id, t);
+    return { wait: id };
+  }
+
+  const wantKey = Buffer.from(`Bearer ${config.cloud?.key ?? ''}`);
+  handle.cloud = async (req, res) => {
+    try {
+      const got = Buffer.from(req.headers.authorization ?? '');
+      if (!config.cloud?.key || got.length !== wantKey.length || !crypto.timingSafeEqual(got, wantKey)) return json(res, 401, {});
+      const url = new URL(req.url, 'http://x');
+      if (req.method === 'POST' && url.pathname === '/event') return json(res, 200, cloudEvent(await body(req)));
+      if (req.method === 'GET' && url.pathname === '/event/wait') {
+        const id = url.searchParams.get('id');
+        const t = tickets.get(id);
+        if (!t) return json(res, 200, { done: true, output: '' });
+        t.seen = Date.now();
+        if (!t.done) await new Promise((r) => { const timer = setTimeout(r, 20000); t.wake = () => { clearTimeout(timer); r(); }; });
+        t.seen = Date.now();
+        if (!t.done) return json(res, 200, { done: false });
+        tickets.delete(id);
+        return json(res, 200, { done: true, output: t.output });
+      }
+      json(res, 404, {});
+    } catch {
+      if (!res.headersSent) json(res, 400, {});
+    }
+  };
+
   handle.setIdle = (on) => {
     if (on === idle) return;
     idle = on;
@@ -243,6 +299,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       s.listen(config.port, host, () => log(`listening on ${host}:${config.port}`));
     }
   };
+  if (config.cloud?.key) {
+    // Tailscale Funnel passes internet requests to this port, and to no other.
+    const c = http.createServer(handle.cloud);
+    c.maxConnections = 60;
+    c.on('error', (e) => log(`cloud port: ${e.message}`));
+    c.listen(config.cloud.port, '127.0.0.1', () => log('ready for cloud chats'));
+  }
   listen();
   setInterval(listen, 10000); // Tailscale may start later, or change address
 

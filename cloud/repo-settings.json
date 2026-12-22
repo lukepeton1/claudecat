@@ -1,0 +1,109 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f /opt/claudecat/hook.mjs ] && node /opt/claudecat/hook.mjs || true",
+            "timeout": 3600
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f /opt/claudecat/hook.mjs ] && node /opt/claudecat/hook.mjs || true",
+            "timeout": 3600
+          }
+        ]
+      }
+    ],
+    "Elicitation": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f /opt/claudecat/hook.mjs ] && node /opt/claudecat/hook.mjs || true",
+            "timeout": 3600
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f /opt/claudecat/hook.mjs ] && node /opt/claudecat/hook.mjs || true",
+            "timeout": 3600
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f /opt/claudecat/hook.mjs ] && node /opt/claudecat/hook.mjs || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f /opt/claudecat/hook.mjs ] && node /opt/claudecat/hook.mjs || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f /opt/claudecat/hook.mjs ] && node /opt/claudecat/hook.mjs || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f /opt/claudecat/hook.mjs ] && node /opt/claudecat/hook.mjs || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f /opt/claudecat/hook.mjs ] && node /opt/claudecat/hook.mjs || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
