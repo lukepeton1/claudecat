@@ -1,0 +1,58 @@
+name: Look
+# Runs only when the commit message contains [look]. Skipped jobs cost nothing.
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  look:
+    if: contains(github.event.head_commit.message, '[look]')
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the newest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
+      - name: Draw the widgets and the game
+        run: |
+          swiftc -swift-version 5 -parse-as-library -target $(uname -m)-apple-macos15.0 -emit-library -o /dev/null ios/Shared/*.swift 2>&1 | grep error: || true
+          swiftc -swift-version 5 -target $(uname -m)-apple-macos15.0 ios/Shared/*.swift tools/look/main.swift -o look 2>&1 | grep -E "error" | head -20
+          ./look
+          for f in work cards game; do echo "IMG $f"; base64 -i $f.jpg | fold -w 4000 | sed 's/^/B64 /'; done
+      - name: Run the app against the real server
+        if: always()
+        run: |
+          brew install xcodegen >/dev/null 2>&1
+          (cd ios && xcodegen generate >/dev/null && xcodebuild -project ClaudeCat.xcodeproj -scheme ClaudeCat -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD" | sort -u | head -20)
+          export CLAUDECAT_CONFIG=$RUNNER_TEMP/cat.json
+          echo '{"port":8737,"token":"test","away":true}' > $CLAUDECAT_CONFIG
+          (cd pc && node server.mjs &) ; sleep 2
+          dev=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for d in l if 'iPhone' in d['name']][-1])")
+          xcrun simctl boot $dev; xcrun simctl bootstatus $dev -b >/dev/null
+          xcrun simctl install $dev ios/sim/Build/Products/Debug-iphonesimulator/ClaudeCat.app
+          shot() { xcrun simctl io $dev screenshot $1.png >/dev/null 2>&1; sips -Z 1100 -s format jpeg -s formatOptions 70 $1.png --out $1.jpg >/dev/null; echo "IMG $1"; base64 -i $1.jpg | fold -w 4000 | sed 's/^/B64 /'; }
+          xcrun simctl privacy $dev grant location com.lukepeton.claudecat; xcrun simctl location $dev set 40.7,-74.0
+          xcrun simctl launch $dev com.lukepeton.claudecat -address 127.0.0.1:8737 -code test -live NO -quiet YES
+          sleep 12
+          hook() { curl -s -H "Authorization: Bearer test" -d "$1" http://127.0.0.1:8737/hook & }
+          hook '{"hook_event_name":"UserPromptSubmit","session_id":"w","cwd":"/x/fix-the-login"}'; sleep 3; shot home
+          hook '{"hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","session_id":"a","cwd":"/x/site","tool_input":{"questions":[{"question":"What background color do you want?","options":[{"label":"White"},{"label":"Dark","description":"Easy on the eyes"}]}]}}'
+          hook '{"hook_event_name":"PermissionRequest","tool_name":"Bash","session_id":"b","cwd":"/x/api","tool_input":{"command":"npm test"}}'
+          sleep 4; shot asking
+          # Does it keep following the computer once it is off screen? Counts its requests through a small relay.
+          node -e 'const h=require("http");let n=0;h.createServer((q,r)=>{if(q.url.startsWith("/wait"))n++;if(q.url==="/n"){return r.end(String(n))}const p=h.request({port:8737,path:q.url,method:q.method,headers:q.headers},s=>{r.writeHead(s.statusCode,s.headers);s.pipe(r)});p.on("error",()=>r.destroy());q.pipe(p)}).listen(8738)' &
+          for live in NO YES; do
+            xcrun simctl terminate $dev com.lukepeton.claudecat
+            xcrun simctl launch $dev com.lukepeton.claudecat -address 127.0.0.1:8738 -code test -live $live -quiet YES >/dev/null
+            sleep 6; xcrun simctl launch $dev com.apple.Preferences >/dev/null; sleep 60
+            a=$(curl -s 127.0.0.1:8738/n)
+            for i in 1 2 3; do hook "{\"hook_event_name\":\"PermissionRequest\",\"tool_name\":\"Bash\",\"session_id\":\"$live$i\",\"cwd\":\"/x/bg\",\"tool_input\":{\"command\":\"npm test\"}}"; sleep 3; done
+            echo "RESULT live=$live followed $(( $(curl -s 127.0.0.1:8738/n) - a )) of 3 changes in the background"
+            [ $live = YES ] && shot island || true
+          done
+          grep phone: ${CLAUDECAT_CONFIG%.json}.log | tail -5 | sed 's/^/RESULT /' || true
+          python3 -c "import json,glob; f=glob.glob('ios/sim/Build/Products/Debug-iphonesimulator/ClaudeCat.app/Metadata.appintents/extract.actionsdata')[0]; print('RESULT intents', {k: v.get('systemProtocols') for k, v in json.load(open(f))['actions'].items()})"
+          xcrun simctl shutdown $dev
+          pkill -f server.mjs || true

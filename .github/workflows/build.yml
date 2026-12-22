@@ -1,0 +1,56 @@
+name: Build IPA
+# Runs only when the commit message contains [build]. Skipped jobs cost nothing.
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write # to publish the finished app
+jobs:
+  test:
+    if: contains(github.event.head_commit.message, '[build]')
+    strategy:
+      matrix: { os: [ubuntu-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test test.mjs
+        working-directory: pc
+  build:
+    needs: test
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the newest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
+      - run: brew install xcodegen
+      - run: xcodegen generate
+        working-directory: ios
+      - name: Build
+        working-directory: ios
+        run: |
+          set -o pipefail
+          if ! xcodebuild -project ClaudeCat.xcodeproj -scheme ClaudeCat -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1; then
+            # Shown as annotations on the run page.
+            grep -E "error:" build.log | sort -u | head -10 | sed 's/^/::error::/'
+            grep -E "error" build.log | head -60
+            exit 1
+          fi
+      - name: Package
+        working-directory: ios
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/ClaudeCat.app Payload/
+          # Ad-hoc signature only carries the entitlements; AltServer re-signs with your Apple ID.
+          codesign -f -s - --entitlements Widget/Widget.entitlements Payload/ClaudeCat.app/PlugIns/ClaudeCatWidget.appex
+          codesign -f -s - --entitlements App/App.entitlements Payload/ClaudeCat.app
+          zip -qr ClaudeCat.ipa Payload
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          v=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' ios/project.yml)
+          gh release create "v$v-${{ github.run_number }}" ios/ClaudeCat.ipa --target "$GITHUB_SHA" --title "ClaudeCat $v (${{ github.run_number }})" --notes "Install ClaudeCat.ipa with AltStore."
