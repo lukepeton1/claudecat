@@ -232,3 +232,10 @@ test('dismissing a finished chat sends it nothing, and questions come first', as
   await api('/answer', { id: prompts[0].id, action: 'deny' });
   await ask;
 });
+
+test('finished cards read cleanly but keep the full message', async () => {
+  const said = '## Done\n\nMy report: **four** of the `added` parts, see [the page](http://x).';
+  const { p } = await roundTrip({ hook_event_name: 'Stop', last_assistant_message: said }, () => ({ action: 'skip' }));
+  assert.equal(p.title, 'Done My report: four of the added parts, see the page.');
+  assert.equal(p.detail, said);
+});

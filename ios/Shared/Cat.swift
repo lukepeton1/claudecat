@@ -27,24 +27,28 @@ struct CatView: View {
     ]
 
     var body: some View {
+        let scale = scale, pose = pose, frame = frame, tinted = tinted
         Canvas { ctx, size in
-            let frames = CatFrames.poses[pose] ?? CatFrames.poses["sit"]!
-            let rows = frames[abs(frame) % frames.count]
             let s = min(size.width / CGFloat(CatFrames.width), size.height / CGFloat(CatFrames.height))
-            let x0 = (size.width - s * CGFloat(CatFrames.width)) / 2
-            let y0 = (size.height - s * CGFloat(CatFrames.height)) / 2
-            for (y, row) in rows.enumerated() {
-                for (x, c) in row.enumerated() {
-                    guard let color = (tinted ? Self.shades : Self.colors)[c] else { continue }
-                    // Snapped to screen pixels, so there are no seams between blocks.
-                    func snap(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
-                    let l = snap(x0 + CGFloat(x) * s), t = snap(y0 + CGFloat(y) * s)
-                    let r = snap(x0 + CGFloat(x + 1) * s), b = snap(y0 + CGFloat(y + 1) * s)
-                    ctx.fill(Path(CGRect(x: l, y: t, width: r - l, height: b - t)), with: .color(color))
-                }
-            }
+            Self.paint(ctx, pose: pose, frame: frame, cell: s, scale: scale, tinted: tinted,
+                       at: CGPoint(x: (size.width - s * CGFloat(CatFrames.width)) / 2, y: (size.height - s * CGFloat(CatFrames.height)) / 2))
         }
         .aspectRatio(CGFloat(CatFrames.width) / CGFloat(CatFrames.height), contentMode: .fit)
         .accessibilityLabel("Pixel cat, \(pose)")
+    }
+
+    /// Draws one frame with its top left corner at `at`.
+    static func paint(_ ctx: GraphicsContext, pose: String, frame: Int, cell s: CGFloat, scale: CGFloat, tinted: Bool = false, flipped: Bool = false, at o: CGPoint) {
+        let frames = CatFrames.poses[pose] ?? CatFrames.poses["sit"]!
+        // Snapped to screen pixels, so there are no seams between blocks.
+        func snap(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
+        for (y, row) in frames[abs(frame) % frames.count].enumerated() {
+            for (i, c) in row.enumerated() {
+                guard let color = (tinted ? shades : colors)[c] else { continue }
+                let x = flipped ? CatFrames.width - 1 - i : i
+                let l = snap(o.x + CGFloat(x) * s), t = snap(o.y + CGFloat(y) * s)
+                ctx.fill(Path(CGRect(x: l, y: t, width: snap(o.x + CGFloat(x + 1) * s) - l, height: snap(o.y + CGFloat(y + 1) * s) - t)), with: .color(color))
+            }
+        }
     }
 }

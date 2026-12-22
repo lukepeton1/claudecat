@@ -26,20 +26,30 @@ jobs:
           dev=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for d in l if 'iPhone' in d['name']][-1])")
           xcrun simctl boot $dev; xcrun simctl bootstatus $dev -b >/dev/null
           xcrun simctl install $dev ios/sim/Build/Products/Debug-iphonesimulator/ClaudeCat.app
-          shot() { xcrun simctl io $dev screenshot $1.png >/dev/null 2>&1; sips -Z 1100 -s format jpeg -s formatOptions 70 $1.png --out $1.jpg >/dev/null; echo "IMG $1"; base64 -i $1.jpg | fold -w 4000 | sed 's/^/B64 /'; }
-          xcrun simctl privacy $dev grant location com.lukepeton.claudecat; xcrun simctl location $dev set 40.7,-74.0
-          xcrun simctl launch $dev com.lukepeton.claudecat -address 127.0.0.1:8737 -code test -live NO -quiet YES
-          sleep 12
-          hook() { curl -s -H "Authorization: Bearer test" -d "$1" http://127.0.0.1:8737/hook & }
-          hook '{"hook_event_name":"UserPromptSubmit","session_id":"w","cwd":"/x/fix-the-login"}'; sleep 3; shot home
-          hook '{"hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","session_id":"a","cwd":"/x/site","tool_input":{"questions":[{"question":"What background color do you want?","options":[{"label":"White"},{"label":"Dark","description":"Easy on the eyes"}]}]}}'
+          cat > shot.py <<'PY'
+          import base64, subprocess, sys, time
+          n = sys.argv[1]
+          subprocess.run(['sips', '-Z', '760', '-s', 'format', 'jpeg', '-s', 'formatOptions', '60', n + '.png', '--out', n + '.jpg'], capture_output=True)
+          d = base64.b64encode(open(n + '.jpg', 'rb').read()).decode()
+          print('IMG ' + n, flush=True)
+          for i in range(0, len(d), 3000):
+              print('B64 ' + d[i:i + 3000], flush=True); time.sleep(0.01)
+          PY
+          snap() { xcrun simctl io $dev screenshot $1.png >/dev/null 2>&1; }
+          app() { xcrun simctl terminate $dev com.lukepeton.claudecat 2>/dev/null; xcrun simctl launch $dev com.lukepeton.claudecat -address 127.0.0.1:8737 -code test -live NO -quiet YES "$@" >/dev/null; }
+          hook() { curl -s -H "Authorization: Bearer test" -d "$1" http://127.0.0.1:8737/hook >/dev/null & }
+          app; sleep 30
           hook '{"hook_event_name":"PermissionRequest","tool_name":"Bash","session_id":"b","cwd":"/x/api","tool_input":{"command":"npm test"}}'
-          sleep 4; shot asking
-          hook '{"hook_event_name":"UserPromptSubmit","session_id":"a","cwd":"/x/site"}'; hook '{"hook_event_name":"UserPromptSubmit","session_id":"b","cwd":"/x/api"}'; sleep 1
-          xcrun simctl terminate $dev com.lukepeton.claudecat
-          xcrun simctl launch $dev com.lukepeton.claudecat -address 127.0.0.1:8737 -code test -live NO -quiet YES -game YES >/dev/null
-          for n in 1 2 3 4 5 6 7 8; do sleep 8; shot game$n; done
-          grep phone: pc/claudecat.log | tail -5 | sed 's/^/RESULT /' || true
+          hook '{"hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","session_id":"a","cwd":"/x/site","tool_input":{"questions":[{"question":"What background color do you want?","options":[{"label":"White"},{"label":"Dark","description":"Easy on the eyes"}]}]}}'
+          hook '{"hook_event_name":"Stop","session_id":"d","cwd":"/x/docs","last_assistant_message":"## All done\n\nThe site is **built** and `npm test` passes.\n\n- 14 tests pass\n- 2 pages added\n\nNothing else is needed."}'
+          sleep 3
+          app -demo YES
+          for n in $(seq 1 45); do snap deck$n; sleep 1; done
+          app -game YES; sleep 8
+          for n in 1 2 3 4 5 6; do snap game$n; sleep 2; done
+          for f in deck*.png game*.png; do python3 shot.py ${f%.png}; done
+          pwd
+          grep answered pc/claudecat.log | tail -5 | sed 's/^/RESULT /' || true
           python3 -c "import json,glob; f=glob.glob('ios/sim/Build/Products/Debug-iphonesimulator/ClaudeCat.app/Metadata.appintents/extract.actionsdata')[0]; print('RESULT intents', {k: v.get('systemProtocols') for k, v in json.load(open(f))['actions'].items()})"
           xcrun simctl shutdown $dev
           pkill -f server.mjs || true

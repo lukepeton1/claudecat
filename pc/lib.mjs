@@ -1,6 +1,9 @@
 // Pure logic shared by the server and its tests.
 import path from 'node:path';
 
+/** Markdown reads badly in a small card, so drop its marks and keep the words. */
+export const plain = (s) => s.replace(/```[^\n]*\n?/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/^\s*(#{1,6}|>|[-*+])\s+/gm, '')
+  .replace(/(\*\*|__|`)/g, '').replace(/\s+/g, ' ').trim();
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 export function describeTool(name, input = {}) {
@@ -48,7 +51,8 @@ export function toPrompt(ev) {
     return { ...base, kind: 'form', title: ev.message ?? 'A tool needs details', fields };
   }
   if (ev.hook_event_name === 'Stop') {
-    return { ...base, kind: 'done', title: short(String(ev.last_assistant_message ?? 'Finished.'), 600) };
+    const said = String(ev.last_assistant_message || 'Finished.');
+    return { ...base, kind: 'done', title: short(plain(said) || 'Finished.', 300), detail: short(said, 12000) };
   }
   return null;
 }

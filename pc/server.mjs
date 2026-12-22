@@ -214,7 +214,7 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
       hook_event_name: text(raw.hook_event_name, 40), tool_name: text(raw.tool_name, 120),
       tool_input: raw.tool_input && typeof raw.tool_input === 'object' ? raw.tool_input : {},
       permission_suggestions: Array.isArray(raw.permission_suggestions) ? raw.permission_suggestions : [],
-      permission_mode: text(raw.permission_mode, 30), last_assistant_message: text(raw.last_assistant_message, 5000),
+      permission_mode: text(raw.permission_mode, 30), last_assistant_message: text(raw.last_assistant_message, 20000),
       message: text(raw.message, 300), notification_type: text(raw.notification_type, 60), mode: text(raw.mode, 10),
       requested_schema: raw.requested_schema && typeof raw.requested_schema === 'object' ? raw.requested_schema : {},
     };

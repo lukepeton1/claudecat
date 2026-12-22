@@ -15,16 +15,19 @@ struct RootView: View {
     @State private var settings = Store.address.isEmpty
     @State private var playing = UserDefaults.standard.bool(forKey: "game")
 
+    @State private var hidden = false
+    @State private var cheer = false
+
+    private var waiting: [Prompt] { model.online ? model.state?.prompts ?? [] : [] }
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                if let f = model.flash {
-                    Text(f.text).font(.footnote.bold()).foregroundStyle(f.kind == "sent" ? Color.good : .bad).padding(8)
+            ZStack {
+                home
+                Deck(model: model, hidden: $hidden) {
+                    withAnimation { cheer = true }
+                    Task { try? await Task.sleep(for: .seconds(2.5)); withAnimation { cheer = false } }
                 }
-                if let p = model.prompt {
-                    chooser(p)
-                    PromptView(prompt: p, model: model).id(p.id)
-                } else { home }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.bg)
@@ -35,7 +38,7 @@ struct RootView: View {
             }
             .sheet(isPresented: $settings) { SettingsView { model.restart(); model.applyLive() } }
             .fullScreenCover(isPresented: $playing) {
-                KnockItOff(waiting: model.prompt?.project) { playing = false }
+                HopView(waiting: waiting.first { $0.kind != "done" }?.project) { playing = false }
             }
         }
         .onChange(of: phase, initial: true) { _, now in
@@ -44,26 +47,7 @@ struct RootView: View {
         .onOpenURL { url in
             if url.pathComponents.count > 1 { model.show(url.lastPathComponent) }
             playing = false
-        }
-    }
-
-    /// One tab per waiting chat.
-    @ViewBuilder private func chooser(_ now: Prompt) -> some View {
-        if let all = model.state?.prompts, all.count > 1 {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(all) { p in
-                        Button { model.show(p.id) } label: {
-                            Text(p.project).font(.footnote.weight(.semibold)).lineLimit(1).frame(maxWidth: 170)
-                                .padding(.horizontal, 12).frame(height: 32)
-                                .background(Capsule().fill(p.id == now.id ? Color.accent.opacity(0.25) : Color.panel))
-                                .overlay(Capsule().strokeBorder(p.id == now.id ? Color.accent : .clear, lineWidth: 1.5))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal).padding(.vertical, 8)
-            }
+            hidden = false
         }
     }
 
@@ -71,9 +55,9 @@ struct RootView: View {
         let jobs = model.online ? model.state?.jobs ?? [] : []
         let busy = jobs.filter(\.working).count
         return VStack(spacing: 14) {
-            Playground(pose: !model.online && model.tried ? "wait" : busy > 0 ? "type" : "sit")
+            Playground(pose: cheer ? "happy" : !model.online && model.tried ? "wait" : busy > 0 ? "type" : "sit")
             VStack(spacing: 4) {
-                Text(!model.tried ? "Looking for your PC…" : !model.online ? "Can't reach your PC" : busy > 0 ? (busy == 1 ? "1 chat working" : "\(busy) chats working") : "Nothing needs you")
+                Text(cheer ? "All caught up" : !model.tried ? "Looking for your PC…" : !model.online ? "Can't reach your PC" : busy > 0 ? (busy == 1 ? "1 chat working" : "\(busy) chats working") : "Nothing needs you")
                     .font(.title3.weight(.semibold))
                 if let n = model.state?.notices?.first, model.online {
                     Text("\(n.project) needs you at the PC").font(.subheadline).foregroundStyle(Color.accent).lineLimit(1)
@@ -96,15 +80,27 @@ struct RootView: View {
                 }
                 .padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.panel))
             }
+            if hidden && !waiting.isEmpty {
+                Button { withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) { hidden = false } } label: {
+                    HStack {
+                        CatView(pose: "peek").frame(width: 40, height: 34)
+                        Text(waiting.count == 1 ? "1 waiting for you" : "\(waiting.count) waiting for you").font(.headline)
+                        Spacer()
+                        Image(systemName: "chevron.up").foregroundStyle(Color.accent)
+                    }
+                    .padding(14).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.accent.opacity(0.2)))
+                }
+                .buttonStyle(.plain)
+            }
             AwayRow(on: model.state?.away ?? false, idle: model.state?.idle ?? false, enabled: model.online) { on in
                 Task { await model.setAway(on) }
             }
             Button { playing = true } label: {
                 HStack(spacing: 12) {
-                    CatView(pose: "swat").frame(width: 44, height: 38)
+                    CatView(pose: "walk").frame(width: 44, height: 38)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Knock It Off").font(.headline)
-                        Text(Store.best > 0 ? "Best: \(Store.best)" : "Tap to shove things off a shelf").font(.caption).foregroundStyle(Color.dim)
+                        Text("If It Fits").font(.headline)
+                        Text(Store.hopLevel > 1 ? "Level \(Store.hopLevel)" : "Get the cat to its box").font(.caption).foregroundStyle(Color.dim)
                     }
                     Spacer()
                     Image(systemName: "play.fill").foregroundStyle(Color.accent)
@@ -164,11 +160,12 @@ struct SettingsView: View {
                     Text("Shows waiting questions and working chats there too, with the same buttons. It ends after eight hours. Opening the app, or the Follow Claude shortcut, starts it again.")
                 }
                 Section {
+                    LabeledContent("Version", value: Model.build)
                     LabeledContent("Widget last redrew") {
                         if let d = Store.drawn { Text("\(d, style: .relative) ago") } else { Text("Never") }
                     }
                 } footer: {
-                    Text("If the widget still lags, turn on WidgetKit Developer Mode in iPhone Settings > Developer. It lifts Apple's refresh limit.")
+                    Text("iOS decides when widgets redraw. The Live Activity is the one that stays current.")
                 }
             }
             .navigationTitle("Settings")

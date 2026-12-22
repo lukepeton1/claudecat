@@ -23,6 +23,7 @@ struct CatCard: ActivityAttributes {
             if p.id != now?.id { return Prompt(id: p.id, kind: p.kind, project: "", session: p.session, title: "") }
             p.title = String(p.title.prefix(160))
             p.note = nil
+            if p.kind == "done" { p.detail = nil }
             if let d = p.detail, d.count > 260 { p.detail = String(d.prefix(260)); p.long = true }
             p.questions = p.questions?.enumerated().map { i, q in
                 var q = q

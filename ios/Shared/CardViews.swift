@@ -16,7 +16,7 @@ struct CardInfo {
     var pose: String {
         if !e.online { return "wait" }
         if let f = e.flash { return f.kind == "sent" ? "happy" : "worried" }
-        if prompt != nil { return "peek" }
+        if let p = prompt { return p.kind == "done" ? "happy" : "peek" }
         if state?.notices?.first != nil { return "confused" }
         return !working.isEmpty ? "type" : jobs.isEmpty ? "sleep" : "happy"
     }

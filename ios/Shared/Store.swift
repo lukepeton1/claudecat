@@ -34,14 +34,23 @@ enum Store {
         get { defaults.object(forKey: "cardStarted") as? Date }
         set { defaults.set(newValue, forKey: "cardStarted") }
     }
+    /// The app version that started the Live Activity.
+    static var cardBuild: String? {
+        get { defaults.string(forKey: "cardBuild") }
+        set { defaults.set(newValue, forKey: "cardBuild") }
+    }
+    static var hopLevel: Int {
+        get { max(1, defaults.integer(forKey: "hopLevel")) }
+        set { defaults.set(newValue, forKey: "hopLevel") }
+    }
+    static var hopFish: Int {
+        get { defaults.integer(forKey: "hopFish") }
+        set { defaults.set(newValue, forKey: "hopFish") }
+    }
     /// When iOS last let the widget redraw itself.
     static var drawn: Date? {
         get { defaults.object(forKey: "drawn") as? Date }
         set { defaults.set(newValue, forKey: "drawn") }
-    }
-    static var best: Int {
-        get { defaults.integer(forKey: "bestKnock") }
-        set { defaults.set(newValue, forKey: "bestKnock") }
     }
     static var taps: Int {
         get { defaults.integer(forKey: "taps") }

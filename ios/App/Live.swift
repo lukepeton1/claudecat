@@ -9,6 +9,7 @@ import UserNotifications
 @MainActor
 final class Model: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let shared = Model()
+    static let build = ["CFBundleShortVersionString", "CFBundleVersion"].compactMap { Bundle.main.object(forInfoDictionaryKey: $0) as? String }.joined(separator: ".")
 
     @Published var state: ServerState?
     @Published var online = false
@@ -122,8 +123,8 @@ final class Model: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         let content = ActivityContent(state: CatCard.pack(s), staleDate: Date().addingTimeInterval(900), relevanceScore: s.prompts.isEmpty ? 50 : 100)
         if let card = cards.first {
             for extra in cards.dropFirst() { Task { await extra.end(nil, dismissalPolicy: .immediate) } }
-            // Cards stop after eight hours, so swap in a new one while the app is open.
-            if active, Date().timeIntervalSince(Store.cardStarted ?? .distantPast) > 4 * 3600 {
+            // Cards stop after eight hours, and an update can leave an old one behind, so swap in a new one while the app is open.
+            if active, Store.cardBuild != Self.build || Date().timeIntervalSince(Store.cardStarted ?? .distantPast) > 4 * 3600 {
                 Task { await card.end(nil, dismissalPolicy: .immediate) }
             } else {
                 Task { await card.update(content) }
@@ -131,7 +132,10 @@ final class Model: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             }
         }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        if (try? Activity.request(attributes: CatCard(), content: content)) != nil { Store.cardStarted = Date() }
+        if (try? Activity.request(attributes: CatCard(), content: content)) != nil {
+            Store.cardStarted = Date()
+            Store.cardBuild = Self.build
+        }
     }
 
     /// After a tap on the widget or card, which may have started the app from cold.
@@ -151,14 +155,15 @@ final class Model: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
 
     // MARK: Actions
 
-    func answer(_ a: Answer, _ summary: String) async {
-        await API.answer(a, summary: summary)
-        flash = Store.flash
+    enum Outcome { case sent, closed, failed(String) }
+
+    func answer(_ a: Answer) async -> Outcome {
+        await API.answer(a, summary: "Sent")
+        let f = Store.flash
         Store.flash = nil
         restart()
         WidgetCenter.shared.reloadAllTimelines()
-        try? await Task.sleep(for: .seconds(3))
-        flash = nil
+        return f?.kind == "sent" ? .sent : f?.kind == "closed" ? .closed : .failed(f?.text ?? "That wasn't sent")
     }
     func setAway(_ on: Bool) async {
         state?.away = on
