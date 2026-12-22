@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 const post = (config, input) => new Promise((resolve, reject) => {
   const req = http.request({
     host: '127.0.0.1', port: config.port, path: '/hook', method: 'POST',
-    headers: { authorization: `Bearer ${config.token}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${config.token}`, 'content-type': 'application/json',
+      // Set by Claude Code while the chat can also be opened on a phone (Remote Control).
+      ...(process.env.CLAUDE_CODE_BRIDGE_SESSION_ID ? { 'x-chat': process.env.CLAUDE_CODE_BRIDGE_SESSION_ID } : {}) },
   }, (res) => {
     let out = '';
     res.setEncoding('utf8');

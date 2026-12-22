@@ -59,7 +59,7 @@ async function main() {
   const ev = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   const keep = ['session_id', 'hook_event_name', 'tool_name', 'tool_input', 'permission_suggestions', 'permission_mode',
     'last_assistant_message', 'message', 'notification_type', 'mode', 'requested_schema'];
-  const body = JSON.stringify({ ...Object.fromEntries(keep.filter((k) => k in ev).map((k) => [k, ev[k]])), title: title(ev) });
+  const body = JSON.stringify({ ...Object.fromEntries(keep.filter((k) => k in ev).map((k) => [k, ev[k]])), title: title(ev), chat: process.env.CLAUDE_CODE_REMOTE_SESSION_ID });
 
   if (!['PreToolUse', 'PermissionRequest', 'Elicitation', 'Stop'].includes(ev.hook_event_name)) {
     // Only news. Send it from a separate process, so Claude never waits for the network.

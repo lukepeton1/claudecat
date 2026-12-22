@@ -239,3 +239,21 @@ test('finished cards read cleanly but keep the full message', async () => {
   assert.equal(p.title, 'Done My report: four of the added parts, see the page.');
   assert.equal(p.detail, said);
 });
+
+test('a card knows which Claude chat it came from', async () => {
+  const ask = { hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: 'Q?', options: [{ label: 'A' }] }] } };
+  for (const [name, run, id, want] of [
+    ['CLAUDE_CODE_BRIDGE_SESSION_ID', runHook, 'session_abc1', 'session_abc1'],
+    ['CLAUDE_CODE_REMOTE_SESSION_ID', runCloud, 'cse_abc2', 'session_abc2'],
+    ['CLAUDE_CODE_REMOTE_SESSION_ID', runCloud, 'session_x/../../evil', undefined],
+  ]) {
+    process.env[name] = id;
+    const out = run(ask);
+    delete process.env[name];
+    const p = await waiting();
+    assert.equal(p.chat, want);
+    // Opening the chat hands the question back to it, unanswered.
+    await api('/answer', { id: p.id, action: 'skip' });
+    assert.equal(await out, null);
+  }
+});

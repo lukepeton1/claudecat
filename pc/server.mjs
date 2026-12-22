@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { toPrompt, toHookOutput, describeStep } from './lib.mjs';
+import { toPrompt, toHookOutput, describeStep, chatId } from './lib.mjs';
 import { telegram } from './telegram.mjs';
 import { watchIdle } from './idle.mjs';
 import { chatName } from './titles.mjs';
@@ -27,6 +27,7 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
   let idle = false;
   let activity = { status: 'idle', project: '', text: '' };
 
+  const chats = new Map(); // session -> its id at claude.ai/code, when it has one
   const changed = () => { version += 1; for (const w of [...waiters]) w(); };
   const setActivity = (next) => {
     const different = next.status !== activity.status || next.project !== activity.project;
@@ -40,12 +41,13 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
     const old = tasks.get(session);
     const now = Date.now();
     const fresh = !old || (status === 'working' && old.status !== 'working');
-    tasks.set(session, { id: session, project, status, step: step ?? (fresh ? '' : old.step), since: fresh ? now : old.since, at: now });
+    tasks.set(session, { id: session, chat: chats.get(session), project, status, step: step ?? (fresh ? '' : old.step), since: fresh ? now : old.since, at: now });
     if (fresh || old.status !== status || old.project !== project) changed();
     // Steps come thick and fast, so pass them on every few seconds at most.
     else if (old.step !== tasks.get(session).step) stepTimer ??= setTimeout(() => { stepTimer = null; changed(); }, 4000);
   };
   const tidy = setInterval(() => {
+    for (const id of chats.keys()) if (!tasks.has(id) && !notices.has(id) && ![...pending.values()].some((p) => p.prompt.session === id)) chats.delete(id);
     for (const [id, t] of tasks) {
       const waiting = [...pending.values()].some((p) => p.prompt.session === id);
       // Stopping Claude by hand sends no event, so silence is the only clue.
@@ -113,6 +115,7 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
     const name = ev.hook_event_name;
     const ranTool = name === 'PostToolUse' || name === 'PostToolUseFailure';
     const done = () => { res.writeHead(200); res.end(); };
+    if (chatId(ev.chat)) chats.set(ev.session_id, chatId(ev.chat)); else chats.delete(ev.session_id);
     if (ev.session_id && !heard.has(ev.session_id)) { heard.add(ev.session_id); log(`first word from "${project}" (${name}, ${ev.permission_mode ?? 'no mode'})`); }
 
     if (ranTool || name === 'UserPromptSubmit' || name === 'SessionEnd') {
@@ -132,7 +135,7 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
     if (name === 'Notification') {
       const asked = [...pending.values()].some((p) => p.prompt.session === ev.session_id);
       if (NOTICES.has(ev.notification_type) && !asked) {
-        notices.set(ev.session_id, { id: ev.session_id, project, text: String(ev.message ?? 'Claude needs you').slice(0, 200) });
+        notices.set(ev.session_id, { id: ev.session_id, chat: chats.get(ev.session_id), project, text: String(ev.message ?? 'Claude needs you').slice(0, 200) });
         log(`notice ${project}: ${ev.notification_type}`);
         changed();
       }
@@ -143,6 +146,7 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
     if (!prompt) return done();
     if (!toPhone()) { log(`${prompt.kind} ${project}: left on the computer (not away, PC in use)`); return done(); }
     prompt.project = project;
+    prompt.chat = chats.get(ev.session_id);
     prompt.id = crypto.randomUUID();
     prompt.created = Date.now();
     // Finished cards clear themselves, so they never need tapping.
@@ -163,7 +167,7 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
       if (req.method === 'POST' && (url.pathname === '/hook' || url.pathname === '/quit')) {
         if (!local) return json(res, 403, { error: 'local only' });
         if (url.pathname === '/quit') { handBack('server stopping'); json(res, 200, { ok: true }); return quit(); }
-        return hook(await body(req), res);
+        return hook({ ...await body(req), chat: req.headers['x-chat'] }, res);
       }
       if (req.method === 'GET' && url.pathname === '/state') return json(res, 200, state());
       if (req.method === 'GET' && url.pathname === '/wait') {
@@ -210,6 +214,7 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
     const ev = {
       // Never the PC's own chats: a cloud chat cannot answer or clear their questions.
       cloud: true, session_id: `cloud:${text(raw.session_id, 80) ?? 'chat'}`,
+      chat: raw.chat,
       title: (text(raw.title, 60) ?? 'Cloud chat').replace(/\s+/g, ' '),
       hook_event_name: text(raw.hook_event_name, 40), tool_name: text(raw.tool_name, 120),
       tool_input: raw.tool_input && typeof raw.tool_input === 'object' ? raw.tool_input : {},

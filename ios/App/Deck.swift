@@ -95,9 +95,10 @@ struct Deck: View {
             }
     }
     private func swipeLabel(_ p: Prompt) -> some View {
-        Text(p.kind == "done" ? "Dismiss" : "Later").font(.headline).foregroundStyle(Color.bg)
+        let seen: Double = exit == nil ? min(1, max(0, Double(abs(drag.width) - 40) / 80)) : 0
+        return Text(p.kind == "done" ? "Dismiss" : "Later").font(.headline).foregroundStyle(Color.bg)
             .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.ink))
-            .padding(18).opacity(exit == nil ? min(1, max(0, (abs(drag.width) - 40) / 80)) : 0)
+            .padding(18).opacity(seen)
     }
 
     /// Swiping never answers a question. It only puts it behind the others, or out of the way.

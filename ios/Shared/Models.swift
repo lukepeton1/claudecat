@@ -34,6 +34,8 @@ struct Prompt: Codable, Identifiable, Hashable {
     var kind: String
     var project: String
     var session: String? = nil
+    /// The chat's id at claude.ai/code, when the Claude app can open it.
+    var chat: String? = nil
     var title: String
     var detail: String?
     var long: Bool?
@@ -50,10 +52,11 @@ struct Job: Codable, Hashable, Identifiable {
     var status: String
     var step: String
     var since: Double
+    var chat: String? = nil
     var working: Bool { status == "working" }
     var start: Date { Date(timeIntervalSince1970: since / 1000) }
 }
-struct Notice: Codable, Hashable { var id: String; var project: String; var text: String }
+struct Notice: Codable, Hashable { var id: String; var project: String; var text: String; var chat: String? = nil }
 struct ServerState: Codable {
     var away: Bool
     var activity: Doing
@@ -93,3 +96,13 @@ struct Draft: Codable {
 }
 /// Short-lived result of the last tap.
 struct Flash: Codable { var kind: String; var text: String; var at: Date }
+
+/// Links that open a chat in the Claude app.
+enum ChatLink {
+    /// For cards: they can only open this app, which then opens the chat.
+    static func own(_ chat: String, prompt: String?) -> URL { URL(string: "claudecat://chat/\(chat)" + (prompt.map { "?p=\($0)" } ?? ""))! }
+    static func claude(_ chat: String?) -> URL? {
+        guard let chat, chat.range(of: "^session_[A-Za-z0-9]+$", options: .regularExpression) != nil else { return nil }
+        return URL(string: "https://claude.ai/code/\(chat)")
+    }
+}

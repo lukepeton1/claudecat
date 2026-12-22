@@ -1,6 +1,9 @@
 // Pure logic shared by the server and its tests.
 import path from 'node:path';
 
+/** The id in a chat's claude.ai/code address. Anything else is refused, because the phone will open it. */
+export const chatId = (v) => /^(?:cse|session)_([A-Za-z0-9]{1,64})$/.exec(typeof v === 'string' ? v : '')?.[1].replace(/^/, 'session_');
+
 /** Markdown reads badly in a small card, so drop its marks and keep the words. */
 export const plain = (s) => s.replace(/```[^\n]*\n?/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/^\s*(#{1,6}|>|[-*+])\s+/gm, '')
   .replace(/(\*\*|__|`)/g, '').replace(/\s+/g, ' ').trim();

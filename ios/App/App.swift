@@ -45,6 +45,10 @@ struct RootView: View {
             if now == .active { model.start() } else if now == .background { model.leave() }
         }
         .onOpenURL { url in
+            if url.host() == "chat" {
+                model.openChat(url.lastPathComponent, handBack: URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "p" }?.value)
+                return
+            }
             if url.pathComponents.count > 1 { model.show(url.lastPathComponent) }
             playing = false
             hidden = false
@@ -61,6 +65,7 @@ struct RootView: View {
                     .font(.title3.weight(.semibold))
                 if let n = model.state?.notices?.first, model.online {
                     Text("\(n.project) needs you at the PC").font(.subheadline).foregroundStyle(Color.accent).lineLimit(1)
+                    if n.chat != nil { Button("Open chat ↗") { model.openChat(n.chat) }.font(.subheadline.weight(.semibold)) }
                 }
             }
             if !jobs.isEmpty {
@@ -74,8 +79,11 @@ struct RootView: View {
                             Spacer()
                             if j.working { Text(j.start, style: .timer).font(.subheadline.monospacedDigit()).foregroundStyle(Color.accent) }
                             else { Image(systemName: "checkmark").foregroundStyle(Color.good) }
+                            if j.chat != nil { Image(systemName: "arrow.up.right").font(.caption.bold()).foregroundStyle(Color.dim) }
                         }
-                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .padding(.horizontal, 14).padding(.vertical, 9).contentShape(Rectangle())
+                        .onTapGesture { model.openChat(j.chat) }
+                        .accessibilityAddTraits(j.chat != nil ? .isButton : [])
                     }
                 }
                 .padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.panel))
@@ -160,6 +168,7 @@ struct SettingsView: View {
                     Text("Shows waiting questions and working chats there too, with the same buttons. It ends after eight hours. Opening the app, or the Follow Claude shortcut, starts it again.")
                 }
                 Section {
+                    Text("Cloud chats open straight from their card. For chats on your PC, turn on Remote Control in Claude first.")
                     LabeledContent("Version", value: Model.build)
                     LabeledContent("Widget last redrew") {
                         if let d = Store.drawn { Text("\(d, style: .relative) ago") } else { Text("Never") }

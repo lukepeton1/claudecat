@@ -44,6 +44,12 @@ struct CardInfo {
         if jobs.count > 1 { return "" }
         return jobs.first?.project ?? "Nothing needs you"
     }
+    /// Opens the Claude chat this card is about.
+    var chatLink: URL? {
+        guard e.online, e.flash == nil else { return nil }
+        let id = prompt != nil ? prompt?.chat : state?.notices?.first != nil ? state?.notices?.first?.chat : jobs.count == 1 ? jobs.first?.chat : nil
+        return ChatLink.claude(id) == nil ? nil : ChatLink.own(id!, prompt: prompt?.id)
+    }
     var link: URL { URL(string: "claudecat://prompt/\(prompt?.id ?? "")")! }
 }
 
@@ -170,6 +176,11 @@ struct LockCard: View {
                         }
                         .buttonStyle(.plain).layoutPriority(2)
                     } else if info.prompt == nil, info.jobs.count == 1, let j = info.jobs.first { CardClock(job: j) }
+                }
+                if let to = info.chatLink {
+                    let pill = Text("Chat ↗").font(.system(size: 12, weight: .bold)).padding(.horizontal, 9).frame(height: 24)
+                        .background(Capsule().fill(Color.white.opacity(0.13)))
+                    if picture { pill.layoutPriority(2) } else { Link(destination: to) { pill }.layoutPriority(2) }
                 }
             }
             .lineLimit(1)

@@ -31,6 +31,17 @@ struct PromptCard: View {
                 }
                 Spacer(minLength: 0)
                 if busy { ProgressView() }
+                else if let url = ChatLink.claude(prompt.chat) {
+                    Button {
+                        UIApplication.shared.open(url)
+                        // The chat can't show the question until this card lets go of it.
+                        submit(Answer(id: prompt.id, action: "skip"), .dismiss)
+                    } label: {
+                        Text("Open chat ↗").font(.subheadline.weight(.semibold)).padding(.horizontal, 12).frame(height: 34)
+                            .background(Capsule().fill(Color.white.opacity(0.1))).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             .padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 10)
             ScrollView {
