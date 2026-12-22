@@ -20,7 +20,7 @@ jobs:
           set +e
           brew install xcodegen >/dev/null 2>&1
           (cd ios && xcodegen generate >/dev/null && xcodebuild -project ClaudeCat.xcodeproj -scheme ClaudeCat -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath sim ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD" | sort -u | head -20)
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath sim ARCHS=x86_64 SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD" | sort -u | head -20)
           export CLAUDECAT_CONFIG=$RUNNER_TEMP/cat.json
           echo '{"port":8737,"token":"test","away":true}' > $CLAUDECAT_CONFIG
           (cd pc && node server.mjs &) ; sleep 2
@@ -39,16 +39,15 @@ jobs:
           snap() { xcrun simctl io $dev screenshot $1.png >/dev/null 2>&1; }
           app() { xcrun simctl terminate $dev com.lukepeton.claudecat 2>/dev/null; xcrun simctl launch $dev com.lukepeton.claudecat -address 127.0.0.1:8737 -code test -live NO -quiet YES "$@" >/dev/null; }
           hook() { curl -s -H "Authorization: Bearer test" -H "x-chat: session_test1" -d "$1" http://127.0.0.1:8737/hook >/dev/null & }
-          app; sleep 30
-          hook '{"hook_event_name":"PermissionRequest","tool_name":"Bash","session_id":"b","cwd":"/x/api","tool_input":{"command":"npm test"}}'
+          app -cards YES; sleep 25; snap cards
+          rm -f /tmp/hop.txt
+          app -game YES; sleep 15
+          for n in 1 2 3 4 5 6 7 8; do snap game$n; echo "RESULT $(cat /tmp/hop.txt)"; sleep 1; done
+          sample ClaudeCat 4 -file stack.txt >/dev/null 2>&1; grep -vE "^ *(\+|!|:|\|| )*[0-9]+ (mach_msg|\?\?\?)" stack.txt | head -90 | cut -c1-200 | sed 's/^/STACK /'
           hook '{"hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","session_id":"a","cwd":"/x/site","tool_input":{"questions":[{"question":"What background color do you want?","options":[{"label":"White"},{"label":"Dark","description":"Easy on the eyes"}]}]}}'
-          hook '{"hook_event_name":"Stop","session_id":"d","cwd":"/x/docs","last_assistant_message":"## All done\n\nThe site is **built** and `npm test` passes.\n\n- 14 tests pass\n- 2 pages added\n\nNothing else is needed."}'
-          sleep 3
-          app -demo YES
-          for n in $(seq 1 45); do snap deck$n; sleep 1; done
-          app -game YES; sleep 8
-          for n in 1 2 3 4 5 6; do snap game$n; sleep 2; done
-          for f in deck*.png game*.png; do python3 shot.py ${f%.png}; done
+          sleep 4; snap gamepaused
+          app; sleep 8; snap deck1
+          for f in cards.png deck*.png game*.png; do python3 shot.py ${f%.png}; done
           pwd
           grep answered pc/claudecat.log | tail -5 | sed 's/^/RESULT /' || true
           python3 -c "import json,glob; f=glob.glob('ios/sim/Build/Products/Debug-iphonesimulator/ClaudeCat.app/Metadata.appintents/extract.actionsdata')[0]; print('RESULT intents', {k: v.get('systemProtocols') for k, v in json.load(open(f))['actions'].items()})"

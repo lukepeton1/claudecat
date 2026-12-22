@@ -13,6 +13,7 @@ final class HopGame: NSObject, ObservableObject {
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
     private var spare = 0.0
+    private var frames = 0
 
     func start() {
         guard link == nil else { return }
@@ -41,6 +42,10 @@ final class HopGame: NSObject, ObservableObject {
             w.tick(title || demo ? w.autopilot() : input)
         }
         if !title { feel(w.events) }
+        #if DEBUG
+        frames += 1
+        if demo && frames % 60 == 0 { try? "\(frames) frames, now \(l.timestamp), x \(w.x)".write(toFile: "/tmp/hop.txt", atomically: true, encoding: .utf8) }
+        #endif
         if w.phase == .cleared && w.clearedFor > 1.5 {
             if title { w = HopWorld(level: w.level) } else {
                 Store.hopFish += w.caught
@@ -190,6 +195,7 @@ struct HopScene: View {
                 let l = snap(x), t = snap(y)
                 ctx.fill(Path(CGRect(x: l, y: t, width: snap(x + bw) - l, height: snap(y + bh) - t)), with: .color(c))
             }
+            guard size.width > 1, size.height > 1 else { return }
             let look = Self.looks[(w.level - 1) % Self.looks.count]
             let u = size.height / CGFloat(HopWorld.rows) // one tile
             let across = size.width / u

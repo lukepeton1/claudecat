@@ -5,7 +5,15 @@ import WidgetKit
 struct ClaudeCatApp: App {
     init() { _ = Model.shared } // also when a tap on the widget starts the app in the background
     var body: some Scene {
-        WindowGroup { RootView().preferredColorScheme(.dark).tint(.accent) }
+        WindowGroup {
+            Group {
+                #if DEBUG
+                if UserDefaults.standard.bool(forKey: "cards") { CardSamples() } else { RootView() }
+                #else
+                RootView()
+                #endif
+            }
+            .preferredColorScheme(.dark).tint(.accent) }
     }
 }
 
@@ -13,7 +21,7 @@ struct RootView: View {
     @ObservedObject private var model = Model.shared
     @Environment(\.scenePhase) private var phase
     @State private var settings = Store.address.isEmpty
-    @State private var playing = UserDefaults.standard.bool(forKey: "game")
+    @State private var playing = false
 
     @State private var hidden = false
     @State private var cheer = false
@@ -23,7 +31,8 @@ struct RootView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                home
+                // Behind the game the home screen would only use up power.
+                if playing { Color.bg } else { home }
                 Deck(model: model, hidden: $hidden) {
                     withAnimation { cheer = true }
                     Task { try? await Task.sleep(for: .seconds(2.5)); withAnimation { cheer = false } }
@@ -41,6 +50,13 @@ struct RootView: View {
                 HopView(waiting: waiting.first { $0.kind != "done" }?.project) { playing = false }
             }
         }
+        #if DEBUG
+        .task {
+            guard UserDefaults.standard.bool(forKey: "game") else { return }
+            try? await Task.sleep(for: .seconds(3))
+            playing = true
+        }
+        #endif
         .onChange(of: phase, initial: true) { _, now in
             if now == .active { model.start() } else if now == .background { model.leave() }
         }
