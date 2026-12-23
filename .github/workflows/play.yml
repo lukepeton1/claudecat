@@ -1,0 +1,15 @@
+name: Play
+# Checks the game's rules. Runs only when the commit message contains [play].
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  play:
+    if: contains(github.event.head_commit.message, '[play]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swiftc -O ios/App/ClimbWorld.swift tools/climbtest/main.swift -o climb && ./climb
