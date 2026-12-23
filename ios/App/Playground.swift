@@ -52,6 +52,15 @@ struct Playground: View {
 
     private func feel(_ m: String, _ seconds: Double) { mood = m; moodEnds = Date().addingTimeInterval(seconds) }
 
+    private let thud = UIImpactFeedbackGenerator(style: .heavy)
+    /// The harder it hits, the harder you feel it. Strolling into a wall is silent.
+    private func slam(_ speed: CGFloat) {
+        guard abs(speed) > 3 else { return }
+        thud.impactOccurred(intensity: min(1, 0.3 + abs(speed) / 35))
+        thud.prepare()
+        feel("worried", 0.4)
+    }
+
     private func step(width: CGFloat, floor: CGFloat) {
         ticks += 1
         let rate = shown == "walk" ? 10 : shown == "sleep" ? 45 : 24
@@ -64,11 +73,11 @@ struct Playground: View {
         }
         pos.x += vel.dx
         pos.y += vel.dy
-        if pos.x < half || pos.x > width - half { vel.dx = -vel.dx * 0.6; pos.x = min(max(pos.x, half), width - half) }
-        if pos.y < 0 { pos.y = 0; vel.dy = 0 }
+        if pos.x < half || pos.x > width - half { slam(vel.dx); vel.dx = -vel.dx * 0.6; pos.x = min(max(pos.x, half), width - half) }
+        if pos.y < 0 { slam(vel.dy); pos.y = 0; vel.dy = 0 }
         if pos.y >= floor {
             pos.y = floor
-            if vel.dy > 6 { vel.dy = -vel.dy * 0.35; feel("worried", 0.6) } else { vel.dy = 0 }
+            if vel.dy > 6 { slam(vel.dy); vel.dy = -vel.dy * 0.35; feel("worried", 0.6) } else { vel.dy = 0 }
             if let t = target {
                 vel.dx = t > pos.x ? 1.2 : -1.2
                 if abs(t - pos.x) < 3 { target = nil; vel.dx = 0 }
