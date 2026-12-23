@@ -53,11 +53,14 @@ struct ClimbWorld {
             if luck < 0.07 && built > 12 { s.kind = .yarn }
             else if luck < 0.07 + hard * 0.5 { s.kind = .sliding; s.speed = roll(1.4...(2 + hard * 1.6)) * (roll(0...1) < 0.5 ? -1 : 1) }
             shelves.append(s)
+            // Never under the way up.
+            cucumbers.removeAll { s.y - $0.y < 5 && (s.kind == .sliding || abs(Self.way($0.x, x)) < 2.6) }
             // Extras: a second way up that only holds once, and now and then something no cat likes.
             let beside = Self.wrap(x + 5 + roll(-1...1))
+            let clear = !shelves.contains { $0.y < built && built - $0.y < 5 && ($0.kind == .sliding || abs(Self.way($0.x, beside)) < 2.2) }
             if roll(0...1) < 0.35 {
                 shelves.append(Shelf(x: min(max(beside, half), Self.width - half), y: last + (built - last) * 0.5, half: half, kind: .cardboard))
-            } else if built > 45 && s.kind == .shelf && roll(0...1) < 0.06 + hard * 0.12 {
+            } else if clear && built > 45 && s.kind == .shelf && roll(0...1) < 0.15 + hard * 0.35 {
                 cucumbers.append(Cucumber(x: beside, y: built + 0.4, speed: 0))
             }
         }
@@ -155,7 +158,7 @@ struct ClimbWorld {
             let d = Self.way(x, there)
             guard abs(d) < max(0, time - 0.12) * Self.run * 0.85 + s.half * 0.7 else { continue }
             let worry = cucumbers.contains { abs(Self.way($0.x, there)) < 2 && abs($0.y - s.y) < 2.5 }
-            let worth = s.y - (s.kind == .cardboard ? 1.5 : 0) - (worry ? 4 : 0) + (s.kind == .yarn ? 3 : 0)
+            let worth = s.y - (s.kind == .cardboard ? 1.5 : 0) - (worry ? 1.5 : 0) + (s.kind == .yarn ? 3 : 0)
             if best == nil || worth > best!.0 { best = (worth, d) }
         }
         guard let d = best?.1 else { return 0 }

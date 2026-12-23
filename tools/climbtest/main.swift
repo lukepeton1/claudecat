@@ -2,7 +2,7 @@
 import Foundation
 
 var bad = 0
-var heights: [Double] = []
+var heights: [Double] = [], met = 0
 for seed in 1...300 {
     var w = ClimbWorld(seed: UInt64(seed))
     w.view = 16 + Double(seed % 5)
@@ -12,17 +12,18 @@ for seed in 1...300 {
         w.tick(w.autopilot())
         w.events = []
         t += 1
+        met = max(met, w.cucumbers.count)
         if t % 60 == 0 { for s in w.shelves where s.kind != .cardboard { lasting[s.y] = true } }
         if w.x.isNaN || w.x < 0 || w.x > 10 || w.shelves.count > 60 { bad += 1; print("seed \(seed): broke at \(w.x), \(w.y)"); break }
     }
-    if !w.over && w.top < 400 { bad += 1; print("seed \(seed): stuck at \(w.top)") }
+    if !w.over && w.top < 400 { bad += 1; print("seed \(seed): stuck at \(w.top), cat \(w.x) \(w.y), shelves \(w.shelves.filter { $0.y > w.top - 6 && $0.y < w.top + 4 }.map { "\($0.kind) \(($0.x * 10).rounded() / 10),\(($0.y * 10).rounded() / 10)" }), cucumbers \(w.cucumbers.map { "\($0.x),\($0.y)" })") }
     heights.append(w.top)
     // One jump reaches 4.8 high. Leave a clear margin.
     let ys = lasting.keys.sorted()
     for (a, b) in zip(ys, ys.dropFirst()) where b - a > 3.9 { bad += 1; print("seed \(seed): a gap of \(b - a) at \(a)") }
 }
 heights.sort()
-print("reached: worst \(Int(heights[0])), middle \(Int(heights[150])), all the way to 400: \(heights.filter { $0 >= 400 }.count) of 300")
+print("reached: worst \(Int(heights[0])), middle \(Int(heights[150])), all the way to 400: \(heights.filter { $0 >= 400 }.count) of 300, most cucumbers at once \(met)")
 if heights[150] < 150 { bad += 1; print("too hard for the automatic player") }
 // Doing nothing, or leaning on one side, must end in a normal way too.
 for steer in [0.0, 1, -1] {
