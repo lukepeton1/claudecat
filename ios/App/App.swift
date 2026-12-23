@@ -47,7 +47,7 @@ struct RootView: View {
             }
             .sheet(isPresented: $settings) { SettingsView { model.restart(); model.applyLive() } }
             .fullScreenCover(isPresented: $playing) {
-                HopView(waiting: waiting.first { $0.kind != "done" }?.project) { playing = false }
+                ClimbView(waiting: waiting.first { $0.kind != "done" }?.project) { playing = false }
             }
         }
         #if DEBUG
@@ -123,8 +123,8 @@ struct RootView: View {
                 HStack(spacing: 12) {
                     CatView(pose: "walk").frame(width: 44, height: 38)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("If It Fits").font(.headline)
-                        Text(Store.hopLevel > 1 ? "Level \(Store.hopLevel)" : "Get the cat to its box").font(.caption).foregroundStyle(Color.dim)
+                        Text("Cat Tree").font(.headline)
+                        Text(Store.climbBest > 0 ? "Best \(Store.climbBest)" : "How high can the cat get?").font(.caption).foregroundStyle(Color.dim)
                     }
                     Spacer()
                     Image(systemName: "play.fill").foregroundStyle(Color.accent)

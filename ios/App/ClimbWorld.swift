@@ -149,7 +149,7 @@ struct ClimbWorld {
     func autopilot() -> Double {
         let peak = y + (vy > 0 ? vy * vy / (2 * Self.gravity) : 0)
         var best: (Double, Double)?
-        for s in shelves where s.broken == 0 && s.y < peak - 0.15 {
+        for s in shelves where s.broken == 0 && s.y < peak - 0.5 {
             // The time until the feet come down to that shelf.
             let root = vy * vy + 2 * Self.gravity * (y - s.y)
             guard root >= 0 else { continue }

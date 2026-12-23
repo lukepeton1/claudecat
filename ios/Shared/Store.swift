@@ -39,13 +39,9 @@ enum Store {
         get { defaults.string(forKey: "cardBuild") }
         set { defaults.set(newValue, forKey: "cardBuild") }
     }
-    static var hopLevel: Int {
-        get { max(1, defaults.integer(forKey: "hopLevel")) }
-        set { defaults.set(newValue, forKey: "hopLevel") }
-    }
-    static var hopFish: Int {
-        get { defaults.integer(forKey: "hopFish") }
-        set { defaults.set(newValue, forKey: "hopFish") }
+    static var climbBest: Int {
+        get { defaults.integer(forKey: "climbBest") }
+        set { defaults.set(newValue, forKey: "climbBest") }
     }
     /// When iOS last let the widget redraw itself.
     static var drawn: Date? {

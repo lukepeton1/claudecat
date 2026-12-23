@@ -40,7 +40,7 @@ jobs:
           app() { xcrun simctl terminate $dev com.lukepeton.claudecat 2>/dev/null; xcrun simctl launch $dev com.lukepeton.claudecat -address 127.0.0.1:8737 -code test -live NO -quiet YES "$@" >/dev/null; }
           hook() { curl -s -H "Authorization: Bearer test" -H "x-chat: session_test1" -d "$1" http://127.0.0.1:8737/hook >/dev/null & }
           app; sleep 25; snap home
-          app -game YES; sleep 14; snap game1
+          app -game YES; sleep 12; for n in 1 2 3 4 5 6; do snap game$n; sleep 3; done
           hook '{"hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","session_id":"a","cwd":"/x/site","tool_input":{"questions":[{"question":"What background color do you want?","options":[{"label":"White"},{"label":"Dark","description":"Easy on the eyes"}]}]}}'
           for n in 1 2 3; do sleep 6; snap gamepaused$n; done
           app; sleep 8; snap deck1
