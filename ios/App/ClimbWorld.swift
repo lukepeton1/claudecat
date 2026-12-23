@@ -151,14 +151,14 @@ struct ClimbWorld {
         // Bolder at some times than others, so it never repeats one hopeless jump for ever.
         let nerve = [0.65, 0.85, 0.5, 0.75][Int(clock / 3) % 4]
         var best: (Double, Double)?
-        for s in shelves where s.broken == 0 && s.y < peak - 0.4 {
+        for s in shelves where s.broken == 0 && s.y < peak - (vy > 0 ? 0.4 : 0) {
             // The time until the feet come down to that shelf.
             let root = vy * vy + 2 * Self.gravity * (y - s.y)
             guard root >= 0 else { continue }
             let time = (vy + root.squareRoot()) / Self.gravity
             let there = s.kind == .sliding ? min(max(s.x + s.speed * time, s.half), Self.width - s.half) : s.x
             let d = Self.way(x, there)
-            guard abs(d) < max(0, time - 0.12) * Self.run * nerve + s.half * 0.7 else { continue }
+            guard abs(d) < max(0, time - 0.12) * Self.run * nerve + s.half else { continue }
             let worry = cucumbers.contains { abs(Self.way($0.x, there)) < 2 && abs($0.y - s.y) < 2.5 }
             let worth = s.y - (s.kind == .cardboard ? 1.5 : 0) - (worry ? 1.5 : 0) + (s.kind == .yarn ? 3 : 0)
             if best == nil || worth > best!.0 { best = (worth, d) }
