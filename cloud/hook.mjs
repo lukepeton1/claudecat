@@ -45,12 +45,29 @@ function title(ev) {
   return custom || ai || first || path.basename(ev.cwd ?? '') || 'Cloud chat';
 }
 
+// The user chose automatic updates. A cloud environment keeps its first copy of this file for days, so about once
+// an hour fetch the newest from the same place the setup script did. This runs apart from the chat and never holds it up.
+async function refresh() {
+  if (!fs.existsSync(path.join(path.dirname(self), 'url'))) return; // only the copy the setup script installed
+  const stamp = path.join(os.tmpdir(), 'claudecat-checked');
+  try { if (Date.now() - fs.statSync(stamp).mtimeMs < 3600000) return; } catch {}
+  fs.writeFileSync(stamp, '');
+  const source = process.env.CLAUDECAT_SOURCE ?? 'https://raw.githubusercontent.com/lukepeton1/claudecat/main/cloud/hook.mjs';
+  const next = path.join(path.dirname(self), `next-${process.pid}.mjs`);
+  const run = (cmd, args) => new Promise((ok, no) => execFile(cmd, args, (e) => (e ? no(e) : ok())));
+  try {
+    await run('curl', ['-fsSL', '--max-time', '20', source, '-o', next]);
+    await run(process.execPath, ['--check', next]);
+    fs.renameSync(next, self);
+  } finally { fs.rmSync(next, { force: true }); }
+}
+
 async function main() {
   if (process.argv[2] === '--send') {
     const file = process.argv[3];
     const body = fs.readFileSync(file, 'utf8');
     fs.unlinkSync(file);
-    await call('/event', body);
+    try { await call('/event', body); } finally { await refresh(); }
     return;
   }
   try { fs.writeFileSync('/tmp/claudecat-ran', ''); } catch {} // read by check.sh

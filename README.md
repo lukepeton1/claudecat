@@ -4,7 +4,7 @@ Answer Claude Code from your iPhone's Home Screen, with a pixel cat.
 
 ## Set up (Windows)
 1. Install Node 22+, and Tailscale on both the PC and the iPhone (same account).
-2. In `pc/`: `node install.mjs`. It adds the hooks and starts the server in the background; run it again after updating.
+2. In `pc/`: `node install.mjs`. It adds the hooks and starts the server in the background. The server restarts itself when its files change (set `"autoUpdate": false` in `~/.claudecat.json` to stop that), and cloud chats fetch the newest `cloud/hook.mjs` from this repo about once an hour.
    If the server is ever not running, the next Claude Code event starts it.
 3. Install `ClaudeCat.ipa` from the latest release with AltStore.
 4. Open the app, tap the gear, enter the address and code. Add the widget.

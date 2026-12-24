@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { toPrompt, toHookOutput, describeStep, chatId } from './lib.mjs';
 import { telegram } from './telegram.mjs';
@@ -12,6 +13,11 @@ import { chatName } from './titles.mjs';
 export const configPath = () => process.env.CLAUDECAT_CONFIG ?? path.join(os.homedir(), '.claudecat.json');
 // Next to this file, so it is easy to find and share. It never holds questions or commands.
 export const logPath = () => path.join(path.dirname(fileURLToPath(import.meta.url)), 'claudecat.log');
+
+// A fingerprint of the server's own files, to notice when they have been updated.
+const here = path.dirname(fileURLToPath(import.meta.url));
+const parts = ['server.mjs', 'lib.mjs', 'titles.mjs', 'idle.mjs', 'telegram.mjs'].map((f) => path.join(here, f));
+const build = () => parts.reduce((h, f) => h.update(fs.readFileSync(f)), crypto.createHash('sha256')).digest('hex');
 
 // Things Claude Code only announces. They can be seen on the phone but not answered from it.
 const NOTICES = new Set(['permission_prompt', 'elicitation_dialog', 'elicitation_url_dialog', 'agent_needs_input']);
@@ -263,6 +269,7 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
     }
   };
 
+  handle.busy = () => pending.size > 0 || tickets.size > 0;
   handle.setIdle = (on) => {
     if (on === idle) return;
     idle = on;
@@ -312,15 +319,43 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       s.listen(config.port, host, () => log(`listening on ${host}:${config.port}`));
     }
   };
+  let cloudServer;
   if (config.cloud?.key) {
     // Tailscale Funnel passes internet requests to this port, and to no other.
-    const c = http.createServer(handle.cloud);
+    const c = cloudServer = http.createServer(handle.cloud);
     c.maxConnections = 60;
     c.on('error', (e) => log(`cloud port: ${e.message}`));
     c.listen(config.cloud.port, '127.0.0.1', () => log('ready for cloud chats'));
   }
   listen();
-  setInterval(listen, 10000); // Tailscale may start later, or change address
+  const relisten = setInterval(listen, 10000); // Tailscale may start later, or change address
+
+  // The user chose automatic updates: when these files change, start again with the new ones.
+  // Never while a question is waiting, and never with files that are half copied or broken.
+  if (config.autoUpdate !== false) {
+    const running = build();
+    let seen = running;
+    let bad = '';
+    setInterval(() => {
+      let now;
+      try { now = build(); } catch { return; }
+      const settled = now === seen;
+      seen = now;
+      if (now === running || now === bad || !settled || handle.busy()) return;
+      if (parts.some((f) => spawnSync(process.execPath, ['--check', f], { windowsHide: true }).status !== 0)) {
+        bad = now;
+        return log('the new files have a mistake in them, staying on the old version');
+      }
+      log('files were updated, restarting');
+      clearInterval(relisten);
+      for (const s of open.values()) s.close();
+      cloudServer?.close();
+      setTimeout(() => {
+        spawn(process.execPath, [fileURLToPath(import.meta.url)], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+        process.exit(0);
+      }, 300);
+    }, (config.checkSeconds ?? 10) * 1000);
+  }
 
   if (config.autoAway !== false) {
     const limit = (config.idleSeconds ?? 60) * 1000;
