@@ -27,11 +27,11 @@ struct PromptCard: View {
                 CatView(pose: status.2).frame(width: 48, height: 41)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(status.0).font(.subheadline.bold()).foregroundStyle(status.1)
-                    Text(prompt.project).font(.subheadline).foregroundStyle(Color.dim).lineLimit(1)
+                    Text(prompt.project).font(.subheadline).foregroundStyle(Color.dim).lineLimit(3)
                 }
                 Spacer(minLength: 0)
                 if busy { ProgressView() }
-                else if let url = ChatLink.claude(prompt.chat) {
+                else if let url = ChatLink.claude(prompt.opens) {
                     Button {
                         UIApplication.shared.open(url)
                         // The chat can't show the question until this card lets go of it.

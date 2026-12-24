@@ -55,7 +55,7 @@ export function toPrompt(ev) {
   }
   if (ev.hook_event_name === 'Stop') {
     const said = String(ev.last_assistant_message || 'Finished.');
-    return { ...base, kind: 'done', title: short(plain(said) || 'Finished.', 300), detail: short(said, 12000) };
+    return { ...base, kind: 'done', title: short(plain(said) || 'Finished.', 300), detail: short(said, 100000) };
   }
   return null;
 }

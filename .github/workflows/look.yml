@@ -39,12 +39,14 @@ jobs:
           snap() { xcrun simctl io $dev screenshot $1.png >/dev/null 2>&1; }
           app() { xcrun simctl terminate $dev com.lukepeton.claudecat 2>/dev/null; xcrun simctl launch $dev com.lukepeton.claudecat -address 127.0.0.1:8737 -code test -live NO -quiet YES "$@" >/dev/null; }
           hook() { curl -s -H "Authorization: Bearer test" -H "x-chat: session_test1" -d "$1" http://127.0.0.1:8737/hook >/dev/null & }
-          app; sleep 25; snap home
-          app -game YES; sleep 12; for n in 1 2 3 4 5 6; do snap game$n; sleep 3; done
-          hook '{"hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","session_id":"a","cwd":"/x/site","tool_input":{"questions":[{"question":"What background color do you want?","options":[{"label":"White"},{"label":"Dark","description":"Easy on the eyes"}]}]}}'
-          for n in 1 2 3; do sleep 6; snap gamepaused$n; done
-          app; sleep 8; snap deck1
-          for f in home.png deck*.png game*.png; do python3 shot.py ${f%.png}; done
+          app -cards YES; sleep 25; snap cards
+          python3 -c "
+          import json
+          t='The build is underway. The **master design** is saved.\n\n' + '\n'.join('- **Part %d:** checking what builds and passes here, and which failures were there before we started.' % i for i in range(1, 7)) + '\n\nTHE VERY END'
+          print(json.dumps({'hook_event_name':'Stop','session_id':'d','cwd':'/x/I want to significantly boost the capabilities of the AI','last_assistant_message':t}))" > long.json
+          hook "$(cat long.json)"; sleep 2
+          app; sleep 10; snap deck1
+          for f in cards.png deck*.png; do python3 shot.py ${f%.png}; done
           pwd
           grep answered pc/claudecat.log | tail -5 | sed 's/^/RESULT /' || true
           python3 -c "import json,glob; f=glob.glob('ios/sim/Build/Products/Debug-iphonesimulator/ClaudeCat.app/Metadata.appintents/extract.actionsdata')[0]; print('RESULT intents', {k: v.get('systemProtocols') for k, v in json.load(open(f))['actions'].items()})"

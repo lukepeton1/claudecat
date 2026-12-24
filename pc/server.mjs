@@ -116,7 +116,7 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
     const ranTool = name === 'PostToolUse' || name === 'PostToolUseFailure';
     const done = () => { res.writeHead(200); res.end(); };
     if (chatId(ev.chat)) chats.set(ev.session_id, chatId(ev.chat)); else chats.delete(ev.session_id);
-    if (ev.session_id && !heard.has(ev.session_id)) { heard.add(ev.session_id); log(`first word from "${project}" (${name}, ${ev.permission_mode ?? 'no mode'})`); }
+    if (ev.session_id && !heard.has(ev.session_id)) { heard.add(ev.session_id); log(`first word from "${project}" (${name}, ${ev.permission_mode ?? 'no mode'}, ${chatId(ev.chat) ? 'can be opened' : 'no chat link'})`); }
 
     if (ranTool || name === 'UserPromptSubmit' || name === 'SessionEnd') {
       for (const [id, p] of [...pending]) {
@@ -215,11 +215,11 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
       // Never the PC's own chats: a cloud chat cannot answer or clear their questions.
       cloud: true, session_id: `cloud:${text(raw.session_id, 80) ?? 'chat'}`,
       chat: raw.chat,
-      title: (text(raw.title, 60) ?? 'Cloud chat').replace(/\s+/g, ' '),
+      title: (text(raw.title, 140) ?? 'Cloud chat').replace(/\s+/g, ' '),
       hook_event_name: text(raw.hook_event_name, 40), tool_name: text(raw.tool_name, 120),
       tool_input: raw.tool_input && typeof raw.tool_input === 'object' ? raw.tool_input : {},
       permission_suggestions: Array.isArray(raw.permission_suggestions) ? raw.permission_suggestions : [],
-      permission_mode: text(raw.permission_mode, 30), last_assistant_message: text(raw.last_assistant_message, 20000),
+      permission_mode: text(raw.permission_mode, 30), last_assistant_message: text(raw.last_assistant_message, 100000),
       message: text(raw.message, 300), notification_type: text(raw.notification_type, 60), mode: text(raw.mode, 10),
       requested_schema: raw.requested_schema && typeof raw.requested_schema === 'object' ? raw.requested_schema : {},
     };

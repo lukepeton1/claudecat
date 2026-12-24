@@ -81,7 +81,7 @@ struct RootView: View {
                     .font(.title3.weight(.semibold))
                 if let n = model.state?.notices?.first, model.online {
                     Text("\(n.project) needs you at the PC").font(.subheadline).foregroundStyle(Color.accent).lineLimit(1)
-                    if n.chat != nil { Button("Open chat ↗") { model.openChat(n.chat) }.font(.subheadline.weight(.semibold)) }
+                    if n.opens != nil { Button("Open chat ↗") { model.openChat(n.opens) }.font(.subheadline.weight(.semibold)) }
                 }
             }
             if !jobs.isEmpty {
@@ -95,11 +95,11 @@ struct RootView: View {
                             Spacer()
                             if j.working { Text(j.start, style: .timer).font(.subheadline.monospacedDigit()).foregroundStyle(Color.accent) }
                             else { Image(systemName: "checkmark").foregroundStyle(Color.good) }
-                            if j.chat != nil { Image(systemName: "arrow.up.right").font(.caption.bold()).foregroundStyle(Color.dim) }
+                            if j.opens != nil { Image(systemName: "arrow.up.right").font(.caption.bold()).foregroundStyle(Color.dim) }
                         }
                         .padding(.horizontal, 14).padding(.vertical, 9).contentShape(Rectangle())
-                        .onTapGesture { model.openChat(j.chat) }
-                        .accessibilityAddTraits(j.chat != nil ? .isButton : [])
+                        .onTapGesture { model.openChat(j.opens) }
+                        .accessibilityAddTraits(j.opens != nil ? .isButton : [])
                     }
                 }
                 .padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.panel))

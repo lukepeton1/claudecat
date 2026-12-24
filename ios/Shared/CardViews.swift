@@ -47,8 +47,8 @@ struct CardInfo {
     /// Opens the Claude chat this card is about.
     var chatLink: URL? {
         guard e.online, e.flash == nil else { return nil }
-        let id = prompt != nil ? prompt?.chat : state?.notices?.first != nil ? state?.notices?.first?.chat : jobs.count == 1 ? jobs.first?.chat : nil
-        return ChatLink.claude(id) == nil ? nil : ChatLink.own(id!, prompt: prompt?.id)
+        let id = prompt != nil ? prompt?.opens : state?.notices?.first != nil ? state?.notices?.first?.opens : jobs.count == 1 ? jobs.first?.opens : nil
+        return id.map { ChatLink.own($0, prompt: prompt?.id) }
     }
     var link: URL { URL(string: "claudecat://prompt/\(prompt?.id ?? "")")! }
 }
@@ -57,6 +57,7 @@ struct CardInfo {
 struct CardBody: View {
     var e: Entry
     var picture = false
+    var lines = 2 // of a finished chat's message
     private var info: CardInfo { CardInfo(e: e) }
     private let tall: CGFloat = 34
 
@@ -103,7 +104,7 @@ struct CardBody: View {
             line(p.title, lines: 2)
             HStack(spacing: 6) { button("Decline", .outline, DecideIntent(p.id, "deny")); open("Fill it in ↗", .main) }
         default:
-            line(p.title, lines: 2)
+            Text(p.title).font(.system(size: 15, weight: .semibold)).lineLimit(lines).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 6) { button("Dismiss", .plain, DecideIntent(p.id, "skip")); open("Next task ↗", .main) }
         }
     }
@@ -184,7 +185,7 @@ struct LockCard: View {
                 }
             }
             .lineLimit(1)
-            CardBody(e: e, picture: picture)
+            CardBody(e: e, picture: picture, lines: 3)
         }
         .padding(14)
         .frame(maxWidth: .infinity)

@@ -99,10 +99,18 @@ struct Flash: Codable { var kind: String; var text: String; var at: Date }
 
 /// Links that open a chat in the Claude app.
 enum ChatLink {
+    /// Stands in for a cloud chat whose own address isn't known: the list of chats in Claude.
+    static let list = "list"
+    /// What to open for a chat, or nil when nothing can be. Chats on the PC need Remote Control.
+    static func target(_ chat: String?, _ project: String) -> String? { claude(chat) != nil ? chat : project.hasPrefix("☁") ? list : nil }
     /// For cards: they can only open this app, which then opens the chat.
-    static func own(_ chat: String, prompt: String?) -> URL { URL(string: "claudecat://chat/\(chat)" + (prompt.map { "?p=\($0)" } ?? ""))! }
-    static func claude(_ chat: String?) -> URL? {
-        guard let chat, chat.range(of: "^session_[A-Za-z0-9]+$", options: .regularExpression) != nil else { return nil }
-        return URL(string: "https://claude.ai/code/\(chat)")
+    static func own(_ target: String, prompt: String?) -> URL { URL(string: "claudecat://chat/\(target)" + (prompt.map { "?p=\($0)" } ?? ""))! }
+    static func claude(_ target: String?) -> URL? {
+        if target == list { return URL(string: "https://claude.ai/code") }
+        guard let target, target.range(of: "^session_[A-Za-z0-9]+$", options: .regularExpression) != nil else { return nil }
+        return URL(string: "https://claude.ai/code/\(target)")
     }
 }
+extension Prompt { var opens: String? { ChatLink.target(chat, project) } }
+extension Job { var opens: String? { ChatLink.target(chat, project) } }
+extension Notice { var opens: String? { ChatLink.target(chat, project) } }

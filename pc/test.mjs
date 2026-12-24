@@ -257,3 +257,14 @@ test('a card knows which Claude chat it came from', async () => {
     assert.equal(await out, null);
   }
 });
+
+test('a long finished message arrives whole', async () => {
+  const said = `Start ${'word '.repeat(9000)}THE END`;
+  const { p } = await roundTrip({ hook_event_name: 'Stop', last_assistant_message: said }, () => ({ action: 'skip' }));
+  assert.equal(p.detail, said);
+  const out = runCloud({ hook_event_name: 'Stop', last_assistant_message: said });
+  const c = await waiting();
+  assert.equal(c.detail, said);
+  await api('/answer', { id: c.id, action: 'skip' });
+  await out;
+});
