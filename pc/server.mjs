@@ -62,8 +62,10 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
   }, 30000);
   tidy.unref();
   const toPhone = () => away || idle;
+  // How long a finished chat waits for a reply before it is let go. Set from the phone.
+  let doneSeconds = config.doneSeconds ?? 600;
   const state = () => ({
-    version, away, idle, activity, tasks: shown(),
+    version, away, idle, doneSeconds, activity, tasks: shown(),
     // Questions first: a finished chat never hides one.
     prompts: [...pending.values()].map((p) => p.prompt).sort((a, b) => (a.kind === 'done') - (b.kind === 'done')), notices: [...notices.values()],
   });
@@ -95,6 +97,7 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
     if (a.action !== 'skip') task(p.prompt.session, p.prompt.project, 'working');
     return finish(id, out, `answered from phone (${a.action})`);
   };
+  const expire = (id, kind, seconds) => setTimeout(() => finish(id, null, kind === 'done' ? 'cleared itself' : 'timed out'), Math.max(0, seconds) * 1000);
   const alerts = makeAlerts(config.telegram ?? {}, answer);
 
   const authed = (req) => {
@@ -156,8 +159,7 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
     prompt.id = crypto.randomUUID();
     prompt.created = Date.now();
     // Finished cards clear themselves, so they never need tapping.
-    const seconds = prompt.kind === 'done' ? config.doneSeconds ?? 600 : config.waitSeconds ?? 3500;
-    const timer = setTimeout(() => finish(prompt.id, null, prompt.kind === 'done' ? 'cleared itself' : 'timed out'), seconds * 1000);
+    const timer = expire(prompt.id, prompt.kind, prompt.kind === 'done' ? doneSeconds : config.waitSeconds ?? 3500);
     pending.set(prompt.id, { prompt, ev, res, timer });
     res.on('close', () => { if (drop(prompt.id)) log(`${prompt.kind} ${project}: closed by Claude Code`); });
     log(`${prompt.kind} ${project}: sent to phone`);
@@ -193,6 +195,22 @@ export function createApp(config, { makeAlerts = telegram, save = () => {}, log 
         // The phone reports how quickly iOS redrew its widget.
         log(`phone: ${String((await body(req)).text ?? '').replace(/[^\x20-\x7e]/g, '').slice(0, 120)}`);
         return json(res, 200, { ok: true });
+      }
+      if (req.method === 'POST' && url.pathname === '/settings') {
+        const n = (await body(req)).doneSeconds;
+        // Claude Code itself gives up after an hour, so nothing longer can be promised.
+        if (!Number.isInteger(n) || n < 15 || n > 3500) return json(res, 400, { error: 'out of range' });
+        doneSeconds = n;
+        save({ doneSeconds });
+        log(`finished chats now clear after ${n}s`);
+        // Cards already waiting follow the new time, counted from when they appeared.
+        for (const [id, p] of pending) {
+          if (p.prompt.kind !== 'done') continue;
+          clearTimeout(p.timer);
+          p.timer = expire(id, 'done', n - (Date.now() - p.prompt.created) / 1000);
+        }
+        changed();
+        return json(res, 200, { doneSeconds });
       }
       if (req.method === 'POST' && url.pathname === '/away') {
         away = !!(await body(req)).on;

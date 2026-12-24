@@ -164,6 +164,11 @@ struct SettingsView: View {
     @State private var code = Store.code
     @State private var live = Store.live
     @State private var island = Store.island
+    @ObservedObject private var model = Model.shared
+    private static let waits = [30, 60, 120, 300, 600, 1800, 3500]
+    private static func span(_ s: Int) -> String {
+        s == 3500 ? "1 hour" : s < 60 ? "\(s) seconds" : s == 60 ? "1 minute" : "\(s / 60) minutes"
+    }
     var body: some View {
         NavigationStack {
             Form {
@@ -173,6 +178,19 @@ struct SettingsView: View {
                 }
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                Section {
+                    if let now = model.state?.doneSeconds {
+                        Picker("Auto-dismiss finished chats", selection: Binding(get: { now }, set: { n in Task { await model.setDoneSeconds(n) } })) {
+                            ForEach(Set(Self.waits + [now]).sorted(), id: \.self) { Text(Self.span($0)).tag($0) }
+                        }
+                    } else {
+                        LabeledContent("Auto-dismiss finished chats", value: "Not available")
+                    }
+                } footer: {
+                    Text(model.state?.doneSeconds != nil
+                         ? "If you don't reply in this time, the card clears and the chat stops waiting. You can still reply in Claude. Questions and approvals are never dismissed this way."
+                         : "Needs a connection to your PC, running the latest ClaudeCat.")
+                }
                 Section {
                     Toggle("Live updates", isOn: $live)
                 } footer: {

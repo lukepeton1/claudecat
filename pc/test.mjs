@@ -268,3 +268,17 @@ test('a long finished message arrives whole', async () => {
   await api('/answer', { id: c.id, action: 'skip' });
   await out;
 });
+
+test('the phone sets how long a finished chat waits', async () => {
+  await api('/away', { on: true });
+  for (const doneSeconds of [1, 4000, '60', null]) assert.equal((await api('/settings', { doneSeconds })).status, 400);
+  const out = runHook({ hook_event_name: 'Stop', session_id: 'auto', last_assistant_message: 'status only' });
+  await waiting();
+  assert.equal((await api('/settings', { doneSeconds: 15 })).status, 200);
+  assert.equal((await api('/state')).json.doneSeconds, 15);
+  assert.equal(saved.doneSeconds, 15);
+  const t = Date.now();
+  assert.equal(await out, null); // let go, with nothing sent to the chat
+  assert.ok(Date.now() - t < 17000);
+  assert.equal((await api('/state')).json.prompts.length, 0);
+});

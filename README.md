@@ -26,6 +26,10 @@ Create a bot with @BotFather, send it a message, and put its token and your chat
 in `%USERPROFILE%\.claudecat.json`, then restart the server. Command text is sent through Telegram;
 set `"includeDetails": false` to keep it off, which also removes the Allow buttons there.
 
+## Auto-dismiss
+
+A finished chat waits for your reply, then lets go by itself. Choose how long in the app under Settings, from 30 seconds to 1 hour (10 minutes unless you change it). Questions and approvals are not affected.
+
 ## Limits
 - **Live updates** keeps the app awake in the background using location (never read, saved or sent), or by playing silence if you decline. Without it, or after swiping the app away, iOS decides when the widget refreshes.
 - A question already on the PC's screen cannot be moved to the phone.

@@ -63,6 +63,8 @@ struct ServerState: Codable {
     var prompts: [Prompt]
     var version: Double? = nil
     var idle: Bool? = nil
+    /// How long the computer keeps a finished chat waiting. Missing on an older server.
+    var doneSeconds: Int? = nil
     var notices: [Notice]? = nil
     var tasks: [Job]? = nil
 

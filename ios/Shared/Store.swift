@@ -112,6 +112,11 @@ enum API {
         _ = try? await state()
     }
 
+    static func setDoneSeconds(_ seconds: Int) async throws {
+        _ = try await send("/settings", try JSONEncoder().encode(["doneSeconds": seconds]))
+        _ = try? await state()
+    }
+
     /// Sends an answer and records what happened, so every screen can show it.
     static func answer(_ a: Answer, summary: String) async {
         do {

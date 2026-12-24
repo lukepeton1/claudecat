@@ -171,6 +171,15 @@ final class Model: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         do { try await API.setAway(on) } catch { flash = Flash(kind: "failed", text: "Couldn't reach your PC", at: Date()) }
         restart()
     }
+    func setDoneSeconds(_ seconds: Int) async {
+        let old = state?.doneSeconds
+        state?.doneSeconds = seconds
+        do { try await API.setDoneSeconds(seconds) } catch {
+            state?.doneSeconds = old
+            flash = Flash(kind: "failed", text: "Couldn't reach your PC", at: Date())
+        }
+        restart()
+    }
     /// Opens a chat in the Claude app. A waiting question goes back to the chat, which can't show it until then.
     func openChat(_ chat: String?, handBack id: String? = nil) {
         guard let url = ChatLink.claude(chat) else { return }
